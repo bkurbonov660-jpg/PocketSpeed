@@ -1,0 +1,532 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/repositories/finance_repository.dart';
+import '../../domain/calculators/finance_calculator.dart';
+import '../../domain/models/app_currency.dart';
+import '../../domain/models/app_settings.dart';
+import '../../domain/models/expense_item.dart';
+import '../../domain/models/finance_transaction.dart';
+import '../../domain/models/financial_goal.dart';
+import '../../domain/models/tax_regime.dart';
+
+/// Main application state controller (ChangeNotifier ViewModel).
+class AppController extends ChangeNotifier {
+  AppController({required this._repository});
+
+  final FinanceRepository _repository;
+
+  bool _isLoading = true;
+  bool _isRefreshingRates = false;
+  String? _statusMessage;
+  String? _celebrationMessage;
+
+  List<FinancialGoal> _goals = const [];
+  List<ExpenseItem> _expenses = const [];
+  List<FinanceTransaction> _transactions = const [];
+  AppSettings _settings = const AppSettings();
+  ExchangeRateSnapshot _rates = ExchangeRateSnapshot.fallback();
+  AppCurrency _activeCurrency = AppCurrency.rub;
+
+  bool get isLoading => _isLoading;
+  bool get isRefreshingRates => _isRefreshingRates;
+  String? get statusMessage => _statusMessage;
+  String? get celebrationMessage => _celebrationMessage;
+
+  List<FinancialGoal> get goals => _goals;
+  List<FinancialGoal> get regularGoals =>
+      _goals.where((g) => !g.isEmergencyFund).toList();
+  FinancialGoal? get emergencyGoal =>
+      _goals.where((g) => g.isEmergencyFund).firstOrNull;
+  FinancialGoal? get primaryGoal {
+    final regular = regularGoals;
+    if (regular.isEmpty) return null;
+    for (final g in regular) {
+      if (g.isPrimary) return g;
+    }
+    return regular.first;
+  }
+
+  List<ExpenseItem> get expenses => _expenses;
+  List<ExpenseItem> get recurringExpenses =>
+      _expenses.where((e) => e.isRecurring).toList();
+  List<ExpenseItem> get oneTimeExpenses =>
+      _expenses.where((e) => !e.isRecurring).toList();
+
+  List<FinanceTransaction> get transactions => _transactions;
+  AppSettings get settings => _settings;
+  ExchangeRateSnapshot get rates => _rates;
+  AppCurrency get activeCurrency => _activeCurrency;
+
+  FinancialPlanSummary get plan => FinanceCalculator.calculatePlan(
+        goals: _goals,
+        expenses: _expenses,
+        settings: _settings,
+        displayCurrency: _activeCurrency,
+        rates: _rates,
+      );
+
+  double convertToActive(double amount, AppCurrency from) {
+    return _rates.convert(amount, from: from, to: _activeCurrency);
+  }
+
+  double convertCurrency(
+    double amount, {
+    required AppCurrency from,
+    required AppCurrency to,
+  }) {
+    return _rates.convert(amount, from: from, to: to);
+  }
+
+  String consumeStatusMessage() {
+    final msg = _statusMessage ?? '';
+    _statusMessage = null;
+    return msg;
+  }
+
+  String? consumeCelebration() {
+    final msg = _celebrationMessage;
+    _celebrationMessage = null;
+    return msg;
+  }
+
+  Future<void> initialize() async {
+    _isLoading = true;
+    notifyListeners();
+
+    final loadedSettings = await _repository.loadSettings();
+    final loadedGoals = await _repository.loadGoals();
+    final loadedExpenses = await _repository.loadExpenses();
+    final loadedTransactions = await _repository.loadTransactions();
+    final cachedOrFallbackRates = await _repository.loadRates();
+
+    _settings = loadedSettings;
+    _activeCurrency = loadedSettings.primaryCurrency;
+    _goals = loadedGoals;
+    _expenses = loadedExpenses;
+    _transactions = loadedTransactions;
+    _rates = cachedOrFallbackRates;
+    _isLoading = false;
+    notifyListeners();
+
+    // Sync emergency fund recommended target passively if recurring expenses exist.
+    await _syncEmergencyTargetIfNeeded();
+  }
+
+  Future<void> refreshRates({bool userInitiated = false}) async {
+    if (_isRefreshingRates) return;
+    _isRefreshingRates = true;
+    notifyListeners();
+
+    final updated = await _repository.loadRates(forceRefresh: true);
+    _rates = updated;
+    _isRefreshingRates = false;
+    if (userInitiated) {
+      _statusMessage = updated.isFallback
+          ? 'Сеть недоступна — оставили сохранённый курс.'
+          : 'Курсы валют обновлены (${updated.source}).';
+    }
+    notifyListeners();
+  }
+
+  void setActiveDisplayCurrency(AppCurrency currency) {
+    if (_activeCurrency == currency) return;
+    _activeCurrency = currency;
+    notifyListeners();
+  }
+
+  Future<void> setPrimaryCurrency(AppCurrency currency) async {
+    _activeCurrency = currency;
+    _settings = _settings.copyWith(primaryCurrency: currency);
+    await _repository.saveSettings(_settings);
+    _statusMessage = 'Основная валюта: ${currency.code} (${currency.nameRu})';
+    notifyListeners();
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _settings = _settings.copyWith(themeMode: mode);
+    await _repository.saveSettings(_settings);
+    notifyListeners();
+  }
+
+  Future<void> setTaxRegime(TaxRegime regime, {double? customRate}) async {
+    _settings = _settings.copyWith(
+      taxRegime: regime,
+      customTaxRate: customRate ?? _settings.customTaxRate,
+    );
+    await _repository.saveSettings(_settings);
+    notifyListeners();
+  }
+
+  Future<void> setEmergencySettings({
+    int? targetMonths,
+    int? planMonths,
+    bool? includeInPlan,
+  }) async {
+    _settings = _settings.copyWith(
+      emergencyMonthsTarget: targetMonths ?? _settings.emergencyMonthsTarget,
+      emergencyPlanMonths: planMonths ?? _settings.emergencyPlanMonths,
+      includeEmergencyInPlan: includeInPlan ?? _settings.includeEmergencyInPlan,
+    );
+    await _repository.saveSettings(_settings);
+    await _syncEmergencyTargetIfNeeded();
+    notifyListeners();
+  }
+
+  Future<void> setAutoSplit({
+    required int mainGoalPct,
+    required int emergencyPct,
+    required int expensesPct,
+  }) async {
+    final total = mainGoalPct + emergencyPct + expensesPct;
+    if (total <= 0) return;
+    _settings = _settings.copyWith(
+      splitMainGoalPct: mainGoalPct,
+      splitEmergencyPct: emergencyPct,
+      splitExpensesPct: expensesPct,
+    );
+    await _repository.saveSettings(_settings);
+    _statusMessage = 'Распределение сохранено: $mainGoalPct% / $emergencyPct% / $expensesPct%';
+    notifyListeners();
+  }
+
+  Future<void> setReminders({
+    required bool enabled,
+    int? hour,
+    int? minute,
+  }) async {
+    final targetHour = hour ?? _settings.reminderHour;
+    final targetMinute = minute ?? _settings.reminderMinute;
+
+    if (enabled) {
+      final granted = await _repository.enableDailyReminder(
+        hour: targetHour,
+        minute: targetMinute,
+        body: 'Пара минут спокойного внимания к твоей цели — и ты ещё ближе.',
+      );
+      _settings = _settings.copyWith(
+        remindersEnabled: granted,
+        reminderHour: targetHour,
+        reminderMinute: targetMinute,
+      );
+      _statusMessage = granted
+          ? 'Напоминание включено на ${targetHour.toString().padLeft(2, '0')}:${targetMinute.toString().padLeft(2, '0')}'
+          : 'Разрешите уведомления в настройках телефона, чтобы получать напоминания.';
+    } else {
+      await _repository.disableDailyReminder();
+      _settings = _settings.copyWith(
+        remindersEnabled: false,
+        reminderHour: targetHour,
+        reminderMinute: targetMinute,
+      );
+      _statusMessage = 'Напоминания отключены.';
+    }
+
+    await _repository.saveSettings(_settings);
+    notifyListeners();
+  }
+
+  // ---- Goal CRUD ----
+
+  Future<void> saveGoal(FinancialGoal goal) async {
+    await _repository.saveGoal(goal);
+    _goals = await _repository.loadGoals();
+    _statusMessage = 'Цель «${goal.title}» сохранена';
+    notifyListeners();
+  }
+
+  Future<void> setPrimaryGoal(String goalId) async {
+    final target = _goals.where((g) => g.id == goalId).firstOrNull;
+    if (target == null || target.isEmergencyFund) return;
+    await _repository.saveGoal(target.copyWith(isPrimary: true));
+    _goals = await _repository.loadGoals();
+    _statusMessage = 'Основная цель: «${target.title}»';
+    notifyListeners();
+  }
+
+  Future<void> deleteGoal(String goalId) async {
+    final target = _goals.where((g) => g.id == goalId).firstOrNull;
+    if (target == null || target.isEmergencyFund) return;
+    await _repository.deleteGoal(goalId);
+    _goals = await _repository.loadGoals();
+    // Ensure a primary goal remains if any regular goal exists.
+    if (regularGoals.isNotEmpty && !regularGoals.any((g) => g.isPrimary)) {
+      await _repository.saveGoal(regularGoals.first.copyWith(isPrimary: true));
+      _goals = await _repository.loadGoals();
+    }
+    _statusMessage = 'Цель «${target.title}» удалена';
+    notifyListeners();
+  }
+
+  Future<void> depositToGoal({
+    required String goalId,
+    required double amount,
+    required AppCurrency currency,
+    String? note,
+  }) async {
+    if (amount <= 0) return;
+    final goal = _goals.where((g) => g.id == goalId).firstOrNull;
+    if (goal == null) return;
+
+    final prevPct = (goal.progress * 100).floor();
+    final deltaInGoalCurrency = _rates.convert(
+      amount,
+      from: currency,
+      to: goal.currency,
+    );
+    final updatedGoal = goal.copyWith(
+      savedAmount: goal.savedAmount + deltaInGoalCurrency,
+    );
+    await _repository.saveGoal(updatedGoal);
+
+    final tx = FinanceTransaction(
+      id: 'tx_${DateTime.now().microsecondsSinceEpoch}',
+      type: goal.isEmergencyFund
+          ? TransactionType.emergencyDeposit
+          : TransactionType.goalDeposit,
+      title: note?.trim().isNotEmpty == true ? note!.trim() : goal.title,
+      amount: amount,
+      currency: currency,
+      date: DateTime.now(),
+      goalId: goal.id,
+    );
+    await _repository.recordTransaction(tx);
+
+    await _incrementStreak();
+
+    _goals = await _repository.loadGoals();
+    _transactions = await _repository.loadTransactions();
+
+    final newPct = (updatedGoal.progress * 100).floor();
+    for (final milestone in [100, 75, 50, 25, 10]) {
+      if (prevPct < milestone && newPct >= milestone) {
+        _celebrationMessage = milestone == 100
+            ? 'Поздравляем! Цель «${goal.title}» полностью достигнута!'
+            : 'Новая маленькая победа: «${goal.title}» уже на $milestone%!';
+        break;
+      }
+    }
+    _statusMessage = 'Отложено в «${goal.title}». Ты на верном пути!';
+    notifyListeners();
+  }
+
+  Future<void> withdrawFromGoal({
+    required String goalId,
+    required double amount,
+    required AppCurrency currency,
+    String? note,
+  }) async {
+    if (amount <= 0) return;
+    final goal = _goals.where((g) => g.id == goalId).firstOrNull;
+    if (goal == null) return;
+
+    final deltaInGoalCurrency = _rates.convert(
+      amount,
+      from: currency,
+      to: goal.currency,
+    );
+    final nextSaved = (goal.savedAmount - deltaInGoalCurrency).clamp(0.0, double.infinity);
+    await _repository.saveGoal(goal.copyWith(savedAmount: nextSaved));
+    await _repository.recordTransaction(
+      FinanceTransaction(
+        id: 'tx_${DateTime.now().microsecondsSinceEpoch}',
+        type: TransactionType.goalWithdrawal,
+        title: note?.trim().isNotEmpty == true ? note!.trim() : goal.title,
+        amount: amount,
+        currency: currency,
+        date: DateTime.now(),
+        goalId: goal.id,
+      ),
+    );
+    _goals = await _repository.loadGoals();
+    _transactions = await _repository.loadTransactions();
+    _statusMessage = 'План бережно обновлён — всё под контролем.';
+    notifyListeners();
+  }
+
+  /// Adds income and automatically distributes it across Main Goal, Emergency Fund, and Expenses.
+  Future<void> addIncomeWithAutoSplit({
+    required String title,
+    required double amount,
+    required AppCurrency currency,
+    required bool applyAutoSplit,
+    double? customMainAmt,
+    double? customEmergencyAmt,
+  }) async {
+    if (amount <= 0) return;
+    final now = DateTime.now();
+
+    final split = FinanceCalculator.splitIncome(
+      amount: amount,
+      mainGoalPct: _settings.splitMainGoalPct,
+      emergencyPct: _settings.splitEmergencyPct,
+      expensesPct: _settings.splitExpensesPct,
+    );
+
+    final mainPart = applyAutoSplit
+        ? (customMainAmt ?? split.mainGoalAmount).clamp(0.0, amount)
+        : 0.0;
+    final emergencyPart = applyAutoSplit
+        ? (customEmergencyAmt ?? split.emergencyAmount)
+            .clamp(0.0, (amount - mainPart).clamp(0.0, amount))
+        : 0.0;
+    final expensesPart = (amount - mainPart - emergencyPart).clamp(0.0, amount);
+
+    final summaryText = applyAutoSplit
+        ? 'Цель ${_settings.splitMainGoalPct}% • Резерв ${_settings.splitEmergencyPct}% • Расходы ${_settings.splitExpensesPct}%'
+        : 'Без автораспределения';
+
+    await _repository.recordTransaction(
+      FinanceTransaction(
+        id: 'tx_inc_${now.microsecondsSinceEpoch}',
+        type: TransactionType.income,
+        title: title.trim().isEmpty ? 'Доход' : title.trim(),
+        amount: amount,
+        currency: currency,
+        date: now,
+        splitSummary: summaryText,
+      ),
+    );
+
+    final mainGoal = primaryGoal;
+    final emergency = emergencyGoal;
+
+    if (mainGoal != null && mainPart > 0) {
+      final addMain = _rates.convert(mainPart, from: currency, to: mainGoal.currency);
+      await _repository.saveGoal(
+        mainGoal.copyWith(savedAmount: mainGoal.savedAmount + addMain),
+      );
+      await _repository.recordTransaction(
+        FinanceTransaction(
+          id: 'tx_m_${now.microsecondsSinceEpoch + 1}',
+          type: TransactionType.goalDeposit,
+          title: 'Авто: ${mainGoal.title}',
+          amount: mainPart,
+          currency: currency,
+          date: now,
+          goalId: mainGoal.id,
+        ),
+      );
+    }
+
+    if (emergency != null && emergencyPart > 0) {
+      final addEm = _rates.convert(emergencyPart, from: currency, to: emergency.currency);
+      await _repository.saveGoal(
+        emergency.copyWith(savedAmount: emergency.savedAmount + addEm),
+      );
+      await _repository.recordTransaction(
+        FinanceTransaction(
+          id: 'tx_e_${now.microsecondsSinceEpoch + 2}',
+          type: TransactionType.emergencyDeposit,
+          title: 'Авто: ${emergency.title}',
+          amount: emergencyPart,
+          currency: currency,
+          date: now,
+          goalId: emergency.id,
+        ),
+      );
+    }
+
+    if (mainPart > 0 || emergencyPart > 0) {
+      await _incrementStreak();
+    }
+
+    _goals = await _repository.loadGoals();
+    _transactions = await _repository.loadTransactions();
+
+    _statusMessage = applyAutoSplit
+        ? 'Доход распределён! На текущие расходы осталось ${expensesPart.round()} ${currency.symbol}.'
+        : 'Доход добавлен в историю.';
+    notifyListeners();
+  }
+
+  // ---- Expense CRUD ----
+
+  Future<void> saveExpense(ExpenseItem item, {bool recordHistory = true}) async {
+    final isNew = !_expenses.any((e) => e.id == item.id);
+    await _repository.saveExpense(item);
+    if (isNew && recordHistory) {
+      await _repository.recordTransaction(
+        FinanceTransaction(
+          id: 'tx_exp_${DateTime.now().microsecondsSinceEpoch}',
+          type: TransactionType.expense,
+          title: item.title,
+          amount: item.amount,
+          currency: item.currency,
+          date: item.date,
+        ),
+      );
+      _transactions = await _repository.loadTransactions();
+    }
+    _expenses = await _repository.loadExpenses();
+    await _syncEmergencyTargetIfNeeded();
+    _statusMessage = isNew
+        ? 'Расход учтён. План мягко пересчитан.'
+        : 'Расход «${item.title}» обновлён.';
+    notifyListeners();
+  }
+
+  Future<void> deleteExpense(String id) async {
+    await _repository.deleteExpense(id);
+    _expenses = await _repository.loadExpenses();
+    await _syncEmergencyTargetIfNeeded();
+    _statusMessage = 'Расход удалён.';
+    notifyListeners();
+  }
+
+  Future<void> clearAllData() async {
+    await _repository.clearAllUserData();
+    _settings = _settings.copyWith(streakCount: 0, clearLastSavingDate: true);
+    await _repository.saveSettings(_settings);
+    _goals = await _repository.loadGoals();
+    _expenses = await _repository.loadExpenses();
+    _transactions = await _repository.loadTransactions();
+    _statusMessage = 'Данные очищены — можно начать с чистого листа.';
+    notifyListeners();
+  }
+
+  Future<void> restoreDemoData() async {
+    await _repository.restoreDemoData();
+    _settings = _settings.copyWith(
+      streakCount: 5,
+      lastSavingDate: DateTime.now().subtract(const Duration(days: 1)),
+    );
+    await _repository.saveSettings(_settings);
+    _goals = await _repository.loadGoals();
+    _expenses = await _repository.loadExpenses();
+    _transactions = await _repository.loadTransactions();
+    _statusMessage = 'Загружен демо-пример «2 000 000 ₽ на квартиру».';
+    notifyListeners();
+  }
+
+  Future<void> _incrementStreak() async {
+    final next = FinanceCalculator.nextStreak(
+      currentStreak: _settings.streakCount,
+      lastSavingDate: _settings.lastSavingDate,
+    );
+    _settings = _settings.copyWith(
+      streakCount: next.streak,
+      lastSavingDate: next.date,
+    );
+    await _repository.saveSettings(_settings);
+  }
+
+  Future<void> _syncEmergencyTargetIfNeeded() async {
+    final emergency = emergencyGoal;
+    if (emergency == null) return;
+    double recurringInEmergencyCurrency = 0.0;
+    for (final exp in recurringExpenses) {
+      recurringInEmergencyCurrency += _rates.convert(
+        exp.amount,
+        from: exp.currency,
+        to: emergency.currency,
+      );
+    }
+    if (recurringInEmergencyCurrency <= 0) return;
+    final recommended =
+        recurringInEmergencyCurrency * _settings.emergencyMonthsTarget;
+    if ((emergency.targetAmount - recommended).abs() > 1.0) {
+      await _repository.saveGoal(emergency.copyWith(targetAmount: recommended));
+      _goals = await _repository.loadGoals();
+    }
+  }
+}
