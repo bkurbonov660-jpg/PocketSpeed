@@ -154,7 +154,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Home screen core elements.
-    expect(find.text('PocketSpeed'), findsOneWidget);
+    expect(find.text('Finora'), findsOneWidget);
     expect(find.text('На квартиру'), findsWidgets);
     expect(find.text('Сколько нужно зарабатывать'), findsOneWidget);
     expect(find.text('Пополнить'), findsOneWidget);

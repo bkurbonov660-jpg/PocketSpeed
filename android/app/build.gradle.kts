@@ -16,7 +16,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.pocketspeed.pocketspeed"
+        applicationId = "com.finora.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

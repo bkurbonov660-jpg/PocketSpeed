@@ -57,21 +57,14 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
                   child: Row(
                     children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [c.heroGradientStart, c.heroGradientEnd],
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          Icons.trending_up_rounded,
-                          color: Colors.white,
-                          size: 24,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: Image.asset(
+                          'assets/images/finora_icon.png',
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                          semanticLabel: 'Логотип Finora',
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -80,7 +73,7 @@ class HomeScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'PocketSpeed',
+                              'Finora',
                               style: Theme.of(context).textTheme.headlineSmall,
                             ),
                             Text(

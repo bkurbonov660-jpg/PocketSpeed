@@ -568,7 +568,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 16),
           Center(
             child: Text(
-              'PocketSpeed v1.0.0 • Спокойные финансы',
+              'Finora v1.1.0 • Спокойные финансы',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),

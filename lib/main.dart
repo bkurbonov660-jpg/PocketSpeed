@@ -37,7 +37,7 @@ class PocketSpeedApp extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         return MaterialApp(
-          title: 'PocketSpeed',
+          title: 'Finora',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),

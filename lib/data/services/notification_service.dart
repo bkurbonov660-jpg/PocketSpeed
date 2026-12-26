@@ -102,7 +102,7 @@ class NotificationService {
         scheduledDate: scheduled,
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        title: 'PocketSpeed — маленький шаг к цели',
+        title: 'Finora — маленький шаг к цели',
         body: body,
         matchDateTimeComponents: DateTimeComponents.time,
       );
