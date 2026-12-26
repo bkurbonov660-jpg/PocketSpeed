@@ -5,7 +5,11 @@ import '../../../../domain/models/tax_regime.dart';
 import '../../../core/app_controller.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/formatters.dart';
+import '../../../core/widgets/help_sheet.dart';
+import '../../help/views/faq_screen.dart';
+import '../../help/views/guide_screen.dart';
 
+/// Classic iOS/Apple-style grouped Settings screen featuring Guide, FAQ, and quiet controls.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.controller});
 
@@ -19,6 +23,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late int _mainPct;
   late int _emergencyPct;
   late int _expensesPct;
+  bool _showRates = false;
+  bool _showSplitEditor = false;
 
   @override
   void initState() {
@@ -95,485 +101,520 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Настройки')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
         children: [
-          // 1. Primary Currency Selection
+          // 1. Learning, Instructions & FAQ
+          _SectionLabel(text: 'ПОМОЩЬ И ОБУЧЕНИЕ'),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(Icons.menu_book_outlined, color: c.primary),
+                  title: const Text('Инструкция по использованию'),
+                  subtitle: const Text('Пошаговое знакомство за 1 минуту'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const GuideScreen(),
+                    ),
+                  ),
+                ),
+                Divider(height: 1, indent: 56, color: c.border),
+                ListTile(
+                  leading: Icon(Icons.quiz_outlined, color: c.primary),
+                  title: const Text('Частые вопросы (FAQ)'),
+                  subtitle: const Text('Ответы о формулах, налогах и курсах'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const FaqScreen(),
+                    ),
+                  ),
+                ),
+                Divider(height: 1, indent: 56, color: c.border),
+                ListTile(
+                  leading: Icon(Icons.info_outline_rounded, color: c.primary),
+                  title: const Text('О формуле расчёта'),
+                  subtitle: const Text('Как считается доход до налога'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () =>
+                      showHelpTopicSheet(context, HelpTopic.requiredIncome),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // 2. Finance, Currency & Tax
+          _SectionLabel(text: 'ФИНАНСЫ И ВАЛЮТА'),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(
+                    Icons.currency_exchange_rounded,
+                    color: c.textSecondary,
+                  ),
+                  title: const Text('Основная валюта'),
+                  trailing: Text(
+                    '${primary.code} (${primary.symbol})',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: c.primary,
+                    ),
+                  ),
+                  onTap: () => _pickPrimaryCurrency(context, controller),
+                ),
+                Divider(height: 1, indent: 56, color: c.border),
+                ListTile(
+                  leading: Icon(Icons.sync_rounded, color: c.textSecondary),
+                  title: const Text('Курсы валют'),
+                  subtitle: Text(
+                    '${rates.source} · ${AppFormatters.dateTime(rates.updatedAt)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.currency_exchange_rounded,
-                          color: c.primary, size: 22),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Основная валюта',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
+                      const InfoHelpButton(
+                        topic: HelpTopic.currencyRates,
+                        size: 18,
+                      ),
+                      Icon(
+                        _showRates
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        color: c.textSecondary,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Все цели и расчёты по умолчанию открываются в выбранной валюте.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final cur in AppCurrency.values)
-                        ChoiceChip(
-                          label: Text('${cur.flag} ${cur.code} (${cur.symbol})'),
-                          selected: s.primaryCurrency == cur,
-                          onSelected: (_) =>
-                              controller.setPrimaryCurrency(cur),
+                  onTap: () => setState(() => _showRates = !_showRates),
+                ),
+                if (_showRates) ...[
+                  Divider(height: 1, color: c.border),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                    child: Column(
+                      children: [
+                        for (final item in rateDisplayItems)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${item.unit.round()} ${item.currency.code} · ${item.currency.shortNameRu}',
+                                    style: Theme.of(context).textTheme.bodyMedium,
+                                  ),
+                                ),
+                                Text(
+                                  '${AppFormatters.rate(rates.convert(item.unit, from: item.currency, to: primary))} ${primary.symbol}',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: controller.isRefreshingRates
+                                ? null
+                                : () => controller.refreshRates(
+                                      userInitiated: true,
+                                    ),
+                            icon: controller.isRefreshingRates
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.refresh_rounded, size: 18),
+                            label: const Text('Обновить курсы сейчас'),
+                          ),
                         ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
-              ),
+                Divider(height: 1, indent: 56, color: c.border),
+                ListTile(
+                  leading:
+                      Icon(Icons.calculate_outlined, color: c.textSecondary),
+                  title: const Text('Налог по умолчанию'),
+                  trailing: Text(
+                    s.taxRegime.shortLabel,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: c.primary,
+                    ),
+                  ),
+                  onTap: () => _pickTaxRegime(context, controller),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
 
-          // 2. Live Exchange Rates Table
+          // 3. Auto-distribution rules
+          _SectionLabel(text: 'АВТОРАСПРЕДЕЛЕНИЕ ДОХОДА'),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(
+                    Icons.pie_chart_outline_rounded,
+                    color: c.textSecondary,
+                  ),
+                  title: const Text('Текущее правило'),
+                  subtitle: Text(
+                    'Цель ${s.splitMainGoalPct}% · Резерв ${s.splitEmergencyPct}% · Расходы ${s.splitExpensesPct}%',
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      const InfoHelpButton(
+                        topic: HelpTopic.autoSplit,
+                        size: 18,
+                      ),
+                      Icon(
+                        _showSplitEditor
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        color: c.textSecondary,
+                      ),
+                    ],
+                  ),
+                  onTap: () =>
+                      setState(() => _showSplitEditor = !_showSplitEditor),
+                ),
+                if (_showSplitEditor) ...[
+                  Divider(height: 1, color: c.border),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
                           children: [
-                            Text(
-                              'Курсы валют',
-                              style: Theme.of(context).textTheme.titleMedium,
+                            ActionChip(
+                              label: const Text('50 / 20 / 30'),
+                              onPressed: () => _setPreset(50, 20, 30),
                             ),
-                            Text(
-                              '${rates.source} • ${AppFormatters.dateTime(rates.updatedAt)}',
-                              style: Theme.of(context).textTheme.bodySmall,
+                            ActionChip(
+                              label: const Text('60 / 20 / 20'),
+                              onPressed: () => _setPreset(60, 20, 20),
+                            ),
+                            ActionChip(
+                              label: const Text('35 / 35 / 30'),
+                              onPressed: () => _setPreset(35, 35, 30),
                             ),
                           ],
                         ),
-                      ),
-                      FilledButton.tonalIcon(
-                        onPressed: controller.isRefreshingRates
-                            ? null
-                            : () =>
-                                controller.refreshRates(userInitiated: true),
-                        icon: controller.isRefreshingRates
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.refresh_rounded, size: 18),
-                        label: const Text('Обновить'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  for (int i = 0; i < rateDisplayItems.length; i++) ...[
-                    Builder(
-                      builder: (_) {
-                        final item = rateDisplayItems[i];
-                        final converted = rates.convert(
-                          item.unit,
-                          from: item.currency,
-                          to: primary,
-                        );
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
+                        const SizedBox(height: 12),
+                        _SliderLine(
+                          label: 'Основная цель',
+                          pct: _mainPct,
+                          color: c.primary,
+                          max: 100,
+                          onChanged: (v) => _updateMain(v.round()),
+                        ),
+                        _SliderLine(
+                          label: 'Резервный фонд',
+                          pct: _emergencyPct,
+                          color: c.teal,
+                          max: (100 - _mainPct).toDouble(),
+                          onChanged: (v) => _updateEmergency(v.round()),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Row(
                             children: [
-                              Text(
-                                item.currency.flag,
-                                style: const TextStyle(fontSize: 20),
-                              ),
-                              const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  '${item.unit.round()} ${item.currency.code} (${item.currency.shortNameRu})',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                  'Текущие расходы (остаток)',
+                                  style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                               ),
                               Text(
-                                '${AppFormatters.rate(converted)} ${primary.symbol}',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: c.primary,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                                '$_expensesPct%',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
                           ),
-                        );
-                      },
-                    ),
-                    if (i < rateDisplayItems.length - 1)
-                      Divider(height: 1, color: c.border),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // 3. Auto-distribution rules (50 / 20 / 30 customizable)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.pie_chart_rounded, color: c.teal, size: 22),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Автораспределение дохода',
-                          style: Theme.of(context).textTheme.titleMedium,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Когда добавляете доход, сумма автоматически делится между целью, резервом и текущими расходами.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ActionChip(
-                        label: const Text('Баланс 50/20/30'),
-                        onPressed: () => _setPreset(50, 20, 30),
-                      ),
-                      ActionChip(
-                        label: const Text('Цель 60/20/20'),
-                        onPressed: () => _setPreset(60, 20, 20),
-                      ),
-                      ActionChip(
-                        label: const Text('Защита 35/35/30'),
-                        onPressed: () => _setPreset(35, 35, 30),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      height: 12,
-                      child: Row(
-                        children: [
-                          if (_mainPct > 0)
-                            Expanded(
-                              flex: _mainPct,
-                              child: Container(color: c.primary),
-                            ),
-                          if (_emergencyPct > 0)
-                            Expanded(
-                              flex: _emergencyPct,
-                              child: Container(color: c.teal),
-                            ),
-                          if (_expensesPct > 0)
-                            Expanded(
-                              flex: _expensesPct,
-                              child: Container(color: c.success),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _SplitSliderRow(
-                    label: 'Основная цель',
-                    percent: _mainPct,
-                    color: c.primary,
-                    max: 100,
-                    onChanged: (v) => _updateMain(v.round()),
-                  ),
-                  _SplitSliderRow(
-                    label: 'Резервный фонд',
-                    percent: _emergencyPct,
-                    color: c.teal,
-                    max: (100 - _mainPct).toDouble(),
-                    onChanged: (v) => _updateEmergency(v.round()),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: c.success,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Текущие расходы (остаток)',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          '$_expensesPct%',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: c.success,
-                          ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: () {
+                            controller.setAutoSplit(
+                              mainGoalPct: _mainPct,
+                              emergencyPct: _emergencyPct,
+                              expensesPct: _expensesPct,
+                            );
+                            setState(() => _showSplitEditor = false);
+                          },
+                          child: const Text('Сохранить'),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () => controller.setAutoSplit(
-                        mainGoalPct: _mainPct,
-                        emergencyPct: _emergencyPct,
-                        expensesPct: _expensesPct,
-                      ),
-                      child: const Text('Сохранить распределение'),
-                    ),
-                  ),
                 ],
-              ),
+              ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
 
-          // 4. Default Tax Regime
+          // 4. App Preferences
+          _SectionLabel(text: 'ПРИЛОЖЕНИЕ'),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Налог по умолчанию',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  RadioGroup<TaxRegime>(
-                    groupValue: s.taxRegime,
-                    onChanged: (val) {
-                      if (val != null) controller.setTaxRegime(val);
-                    },
-                    child: Column(
-                      children: [
-                        for (final regime in TaxRegime.values)
-                          RadioListTile<TaxRegime>(
-                            contentPadding: EdgeInsets.zero,
-                            value: regime,
-                            title: Text(
-                              regime == TaxRegime.custom
-                                  ? '${regime.label} (${(s.customTaxRate * 100).round()}%)'
-                                  : regime.label,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Тема оформления',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<ThemeMode>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(
+                              value: ThemeMode.system,
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text('Авто'),
                               ),
                             ),
-                            subtitle: Text(
-                              regime.description,
-                              style: Theme.of(context).textTheme.bodySmall,
+                            ButtonSegment(
+                              value: ThemeMode.light,
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text('Светлая'),
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // 5. Theme & Reminders
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Оформление и напоминания',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  SegmentedButton<ThemeMode>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                        value: ThemeMode.system,
-                        label: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Авто'),
-                        ),
-                        icon: Icon(Icons.brightness_auto_rounded, size: 18),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.light,
-                        label: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Свет'),
-                        ),
-                        icon: Icon(Icons.light_mode_rounded, size: 18),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.dark,
-                        label: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Тьма'),
-                        ),
-                        icon: Icon(Icons.dark_mode_rounded, size: 18),
-                      ),
-                    ],
-                    selected: {s.themeMode},
-                    onSelectionChanged: (sel) =>
-                        controller.setThemeMode(sel.first),
-                  ),
-                  const SizedBox(height: 14),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: s.remindersEnabled,
-                    onChanged: (enabled) =>
-                        controller.setReminders(enabled: enabled),
-                    title: const Text(
-                      'Ежедневное напоминание',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      'Мягкий пинг в ${AppFormatters.time(s.reminderHour, s.reminderMinute)}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                  if (s.remindersEnabled)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final picked = await showTimePicker(
-                            context: context,
-                            initialTime: TimeOfDay(
-                              hour: s.reminderHour,
-                              minute: s.reminderMinute,
+                            ButtonSegment(
+                              value: ThemeMode.dark,
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text('Тёмная'),
+                              ),
                             ),
-                          );
-                          if (picked != null) {
-                            await controller.setReminders(
-                              enabled: true,
-                              hour: picked.hour,
-                              minute: picked.minute,
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.schedule_rounded),
-                        label: Text(
-                          'Время: ${AppFormatters.time(s.reminderHour, s.reminderMinute)}',
+                          ],
+                          selected: {s.themeMode},
+                          onSelectionChanged: (sel) =>
+                              controller.setThemeMode(sel.first),
                         ),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: c.border),
+                SwitchListTile(
+                  value: s.remindersEnabled,
+                  onChanged: (enabled) =>
+                      controller.setReminders(enabled: enabled),
+                  title: const Text(
+                    'Напоминание отложить',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                  ),
+                  subtitle: Text(
+                    'Ежедневно в ${AppFormatters.time(s.reminderHour, s.reminderMinute)}',
+                  ),
+                ),
+                if (s.remindersEnabled) ...[
+                  Divider(height: 1, indent: 16, color: c.border),
+                  ListTile(
+                    title: const Text('Время напоминания'),
+                    trailing: Text(
+                      AppFormatters.time(s.reminderHour, s.reminderMinute),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: c.primary,
                       ),
                     ),
+                    onTap: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay(
+                          hour: s.reminderHour,
+                          minute: s.reminderMinute,
+                        ),
+                      );
+                      if (picked != null) {
+                        await controller.setReminders(
+                          enabled: true,
+                          hour: picked.hour,
+                          minute: picked.minute,
+                        );
+                      }
+                    },
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
 
-          // 6. Local Data & Privacy
+          // 5. Data & Privacy
+          _SectionLabel(text: 'ДАННЫЕ И ПРИВАТНОСТЬ'),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.lock_outline_rounded,
-                          color: c.success, size: 22),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Приватность и данные',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                    ],
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                const ListTile(
+                  leading: Icon(Icons.lock_outline_rounded),
+                  title: Text('Хранение на устройстве'),
+                  subtitle: Text(
+                    'Все цели и расходы сохраняются локально в SQLite.',
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Все цели, расходы и история хранятся локально на вашем устройстве в базе SQLite.',
-                    style: Theme.of(context).textTheme.bodySmall,
+                ),
+                Divider(height: 1, indent: 56, color: c.border),
+                ListTile(
+                  leading: const Icon(Icons.restore_rounded),
+                  title: const Text('Загрузить демо-пример'),
+                  onTap: () async {
+                    await controller.restoreDemoData();
+                    _syncFromController();
+                  },
+                ),
+                Divider(height: 1, indent: 56, color: c.border),
+                ListTile(
+                  leading: Icon(
+                    Icons.delete_outline_rounded,
+                    color: c.danger,
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () async {
-                            await controller.restoreDemoData();
-                            _syncFromController();
-                          },
-                          icon: const Icon(Icons.restore_rounded),
-                          label: const Text('Демо-пример'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: c.danger,
-                            side: BorderSide(color: c.danger.withValues(alpha: 0.4)),
-                          ),
-                          onPressed: () => _confirmReset(context, controller),
-                          icon: const Icon(Icons.delete_sweep_rounded),
-                          label: const Text('Очистить'),
-                        ),
-                      ),
-                    ],
+                  title: Text(
+                    'Очистить все данные',
+                    style: TextStyle(color: c.danger),
                   ),
-                ],
-              ),
+                  onTap: () => _confirmReset(context, controller),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           Center(
             child: Text(
-              'Finora v1.1.0 • Спокойные финансы',
+              'Finora v2.0.0 · Спокойные финансы',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
         ],
       ),
+    );
+  }
+
+  void _pickPrimaryCurrency(BuildContext context, AppController controller) {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: context.pocket.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        final c = ctx.pocket;
+        return ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Text(
+                'Основная валюта',
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
+            ),
+            for (final cur in AppCurrency.values)
+              ListTile(
+                title: Text('${cur.code} · ${cur.nameRu}'),
+                trailing: controller.settings.primaryCurrency == cur
+                    ? Icon(Icons.check_rounded, color: c.primary)
+                    : null,
+                onTap: () {
+                  controller.setPrimaryCurrency(cur);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+            const SizedBox(height: 12),
+          ],
+        );
+      },
+    );
+  }
+
+  void _pickTaxRegime(BuildContext context, AppController controller) {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: context.pocket.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: RadioGroup<TaxRegime>(
+            groupValue: controller.settings.taxRegime,
+            onChanged: (val) {
+              if (val != null) {
+                controller.setTaxRegime(val);
+                Navigator.of(ctx).pop();
+              }
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Налог по умолчанию',
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                for (final regime in TaxRegime.values)
+                  RadioListTile<TaxRegime>(
+                    contentPadding: EdgeInsets.zero,
+                    value: regime,
+                    title: Text(regime.label),
+                    subtitle: Text(
+                      regime.description,
+                      style: Theme.of(ctx).textTheme.bodySmall,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -586,7 +627,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (dialogCtx) => AlertDialog(
         title: const Text('Начать с чистого листа?'),
         content: const Text(
-          'Все созданные цели, расходы и история операций будут удалены с устройства. Курсы валют и настройки останутся.',
+          'Цели, расходы и история операций будут удалены с устройства. Курсы и настройки останутся.',
         ),
         actions: [
           TextButton(
@@ -609,17 +650,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-class _SplitSliderRow extends StatelessWidget {
-  const _SplitSliderRow({
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+      child: Text(text, style: Theme.of(context).textTheme.labelMedium),
+    );
+  }
+}
+
+class _SliderLine extends StatelessWidget {
+  const _SliderLine({
     required this.label,
-    required this.percent,
+    required this.pct,
     required this.color,
     required this.max,
     required this.onChanged,
   });
 
   final String label;
-  final int percent;
+  final int pct;
   final Color color;
   final double max;
   final ValueChanged<double> onChanged;
@@ -630,31 +684,20 @@ class _SplitSliderRow extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 label,
-                style:
-                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
             Text(
-              '$percent%',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
+              '$pct%',
+              style: TextStyle(fontWeight: FontWeight.w700, color: color),
             ),
           ],
         ),
         Slider(
-          value: percent.toDouble().clamp(0, max),
+          value: pct.toDouble().clamp(0, max),
           min: 0,
           max: max <= 0 ? 1 : max,
           activeColor: color,

@@ -12,8 +12,7 @@ import 'package:pocketspeed/domain/models/finance_transaction.dart';
 import 'package:pocketspeed/domain/models/financial_goal.dart';
 import 'package:pocketspeed/main.dart';
 import 'package:pocketspeed/ui/core/app_controller.dart';
-import 'package:pocketspeed/ui/core/widgets/currency_chip_bar.dart';
-import 'package:pocketspeed/ui/features/settings/views/settings_screen.dart';
+import 'package:pocketspeed/ui/core/widgets/currency_picker_button.dart';
 
 class _InMemoryRepository extends FinanceRepository {
   _InMemoryRepository()
@@ -75,7 +74,7 @@ class _InMemoryRepository extends FinanceRepository {
         amount: 120000,
         currency: AppCurrency.rub,
         date: now,
-        splitSummary: '50% цель • 20% резерв • 30% расходы',
+        splitSummary: '50% цель · 20% резерв · 30% расходы',
       ),
     ];
   }
@@ -141,7 +140,7 @@ void main() {
     await initializeDateFormatting('ru_RU');
   });
 
-  testWidgets('PocketSpeed renders all 4 tabs, switches currency and tax regime',
+  testWidgets('Finora v2 classic UI renders cleanly with currency picker, Guide & FAQ',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
@@ -153,55 +152,68 @@ void main() {
     await tester.pumpWidget(PocketSpeedApp(controller: controller));
     await tester.pumpAndSettle();
 
-    // Home screen core elements.
+    // Home screen classic elements.
     expect(find.text('Finora'), findsOneWidget);
-    expect(find.text('На квартиру'), findsWidgets);
-    expect(find.text('Сколько нужно зарабатывать'), findsOneWidget);
-    expect(find.text('Пополнить'), findsOneWidget);
+    expect(find.text('На квартиру'), findsOneWidget);
+    expect(find.text('Нужно зарабатывать'), findsOneWidget);
+    expect(find.text('Подробнее о расчёте'), findsOneWidget);
 
-    // Switch currency chip to TJS (visible initially on 415dp phone).
-    await tester.tap(find.text('TJS'));
+    // Progressive disclosure: expand calculation breakdown.
+    await tester.tap(find.text('Подробнее о расчёте'));
+    await tester.pumpAndSettle();
+    expect(find.text('На цели (чистыми)'), findsOneWidget);
+
+    // Switch currency via compact CurrencyPickerButton bottom sheet to TJS.
+    await tester.tap(find.byType(CurrencyPickerButton).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Валюта отображения'), findsOneWidget);
+    await tester.tap(find.textContaining('TJS ·'));
     await tester.pumpAndSettle();
     expect(controller.activeCurrency, AppCurrency.tjs);
 
-    // Drag horizontal currency strip left so USD sits cleanly inside the viewport.
-    await tester.drag(find.byType(CurrencyChipBar), const Offset(-260, 0));
+    // Switch to USD as well.
+    await tester.tap(find.byType(CurrencyPickerButton).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('USD'));
+    await tester.tap(find.textContaining('USD ·'));
     await tester.pumpAndSettle();
     expect(controller.activeCurrency, AppCurrency.usd);
-    expect(find.textContaining(r'$'), findsWidgets);
 
-    // Navigate through Goals, Expenses, and Settings tabs cleanly.
+    // Navigate to Goals and open Emergency Fund settings.
     await tester.tap(find.text('Цели'));
     await tester.pumpAndSettle();
-    expect(find.text('Цели и резерв'), findsOneWidget);
-    expect(find.text('Резервный фонд'), findsOneWidget);
+    expect(find.text('На чёрный день'), findsOneWidget);
+    await tester.tap(find.text('Настроить'));
+    await tester.pumpAndSettle();
+    expect(find.text('Учитывать в плане дохода'), findsOneWidget);
 
+    // Navigate to Expenses, toggle tax regime and chart.
     await tester.tap(find.text('Расходы'));
     await tester.pumpAndSettle();
-    expect(find.text('Расходы и налоги'), findsOneWidget);
-    expect(find.text('НПД 6%'), findsOneWidget);
-
-    // Switch tax regime to НПД 6%.
     await tester.tap(find.text('НПД 6%'));
     await tester.pumpAndSettle();
     expect(controller.settings.effectiveTaxRate, closeTo(0.06, 0.0001));
+    await tester.tap(find.text('Диаграмма'));
+    await tester.pumpAndSettle();
+    expect(find.text('Скрыть график'), findsOneWidget);
 
+    // Navigate to Settings, open Guide and FAQ screens.
     await tester.tap(find.text('Настройки'));
     await tester.pumpAndSettle();
-    expect(find.text('Основная валюта'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Автораспределение дохода'),
-      300,
-      scrollable: find.descendant(
-        of: find.byType(SettingsScreen),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    expect(find.text('Автораспределение дохода'), findsOneWidget);
+    expect(find.text('Инструкция по использованию'), findsOneWidget);
+    expect(find.text('Частые вопросы (FAQ)'), findsOneWidget);
 
-    // Verify no layout or rendering exceptions occurred.
+    await tester.tap(find.text('Инструкция по использованию'));
+    await tester.pumpAndSettle();
+    expect(find.text('Поставьте главную цель'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Частые вопросы (FAQ)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Поиск по вопросам…'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
     final ex = tester.takeException();
     expect(ex, isNull, reason: ex?.toString());
   });

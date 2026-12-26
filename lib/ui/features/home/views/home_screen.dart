@@ -1,17 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../domain/calculators/finance_calculator.dart';
 import '../../../../domain/models/finance_transaction.dart';
 import '../../../core/app_controller.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/formatters.dart';
-import '../../../core/widgets/currency_chip_bar.dart';
-import '../../../core/widgets/milestone_badge.dart';
-import '../../../core/widgets/progress_ring.dart';
+import '../../../core/widgets/currency_picker_button.dart';
+import '../../../core/widgets/help_sheet.dart';
 import '../../expenses/views/transaction_sheets.dart';
 import '../../goals/views/goal_editor_sheet.dart';
+import '../../help/views/faq_screen.dart';
+import '../../help/views/guide_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+/// Classic, calm Home screen inspired by Apple Wallet, Wise & Mercury.
+/// One clear focus number, restrained slate palette, progressive disclosure,
+/// and contextual `?` help tooltips.
+class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.controller,
@@ -22,8 +25,28 @@ class HomeScreen extends StatelessWidget {
   final ValueChanged<int> onNavigateTab;
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _showBreakdown = false;
+
+  void _openGuide() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const GuideScreen()),
+    );
+  }
+
+  void _openFaq() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const FaqScreen()),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.pocket;
+    final controller = widget.controller;
     final plan = controller.plan;
     final cur = controller.activeCurrency;
     final primaryGoal = controller.primaryGoal;
@@ -32,671 +55,482 @@ class HomeScreen extends StatelessWidget {
 
     final primarySaved = primaryGoal == null
         ? 0.0
-        : controller.convertToActive(primaryGoal.savedAmount, primaryGoal.currency);
+        : controller.convertToActive(
+            primaryGoal.savedAmount,
+            primaryGoal.currency,
+          );
     final primaryTarget = primaryGoal == null
         ? 0.0
-        : controller.convertToActive(primaryGoal.targetAmount, primaryGoal.currency);
-    final primaryRemaining = (primaryTarget - primarySaved).clamp(0.0, double.infinity);
+        : controller.convertToActive(
+            primaryGoal.targetAmount,
+            primaryGoal.currency,
+          );
+    final primaryRemaining =
+        (primaryTarget - primarySaved).clamp(0.0, double.infinity);
     final primaryProgress = primaryGoal?.progress ?? 0.0;
 
-    final nudge = FinanceCalculator.supportiveMessage(
-      progress: primaryProgress,
-      streakCount: settings.streakCount,
-      emergencyFunded: plan.emergencyProgress >= 1.0,
-    );
-
     return Scaffold(
-      body: SafeArea(
-        child: RefreshIndicator(
-          color: c.primary,
-          onRefresh: () => controller.refreshRates(userInitiated: true),
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(13),
-                        child: Image.asset(
-                          'assets/images/finora_icon.png',
-                          width: 44,
-                          height: 44,
-                          fit: BoxFit.cover,
-                          semanticLabel: 'Логотип Finora',
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Finora',
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
-                            Text(
-                              'Спокойный план к целям',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                      _StreakPill(streakCount: settings.streakCount),
-                    ],
-                  ),
-                ),
+      appBar: AppBar(
+        titleSpacing: 16,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'assets/images/finora_icon.png',
+                width: 28,
+                height: 28,
+                fit: BoxFit.cover,
+                semanticLabel: 'Логотип Finora',
               ),
-              SliverToBoxAdapter(
-                child: CurrencyChipBar(
-                  selected: cur,
-                  onSelected: controller.setActiveDisplayCurrency,
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                sliver: SliverList.list(
+            ),
+            const SizedBox(width: 9),
+            const Text('Finora'),
+          ],
+        ),
+        actions: [
+          CurrencyPickerButton(controller: controller),
+          IconButton(
+            tooltip: 'Подсказки и обучение',
+            icon: Icon(Icons.help_outline_rounded, color: c.textSecondary),
+            onPressed: () => showQuickOverviewSheet(
+              context,
+              onOpenGuide: _openGuide,
+              onOpenFaq: _openFaq,
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: RefreshIndicator(
+        color: c.primary,
+        onRefresh: () => controller.refreshRates(userInitiated: true),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          children: [
+            // 1. Classic Primary Goal Card (flat white, hairline border, quiet hierarchy)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Hero Goal Card (calm cool gradient + luminous ring + warm CTA)
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            c.heroGradientStart,
-                            c.heroGradientMid,
-                            c.heroGradientEnd,
-                          ],
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            primaryGoal?.title ?? 'Основная цель',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: [
-                          BoxShadow(
-                            color: c.heroGradientStart.withValues(alpha: 0.24),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
+                        if (primaryGoal != null)
+                          Text(
+                            '${AppFormatters.daysRu(primaryGoal.daysLeft())} · ${AppFormatters.percent(primaryProgress)}',
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(alpha: 0.16),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Text(
-                                        primaryGoal != null
-                                            ? 'Основная цель • ${AppFormatters.daysRu(primaryGoal.daysLeft())}'
-                                            : 'Добавьте первую цель',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: c.onHeroMuted,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      primaryGoal?.title ?? 'Ваша мечта ждёт старта',
-                                      style: TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w800,
-                                        color: c.onHero,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        AppFormatters.money(primarySaved, cur),
-                                        style: TextStyle(
-                                          fontSize: 34,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: -0.9,
-                                          color: c.onHero,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      primaryGoal != null
-                                          ? 'из ${AppFormatters.money(primaryTarget, cur)} • осталось ${AppFormatters.moneyCompact(primaryRemaining, cur)}'
-                                          : 'Создайте цель с суммой и сроком',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: c.onHeroMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              ProgressRing(
-                                progress: primaryProgress,
-                                size: 96,
-                                strokeWidth: 10,
-                                trackColor: Colors.white.withValues(alpha: 0.2),
-                                startColor: const Color(0xFF7BE8DF),
-                                endColor: const Color(0xFF9DF7C3),
-                                child: Text(
-                                  AppFormatters.percent(primaryProgress),
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w900,
-                                    color: c.onHero,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.spa_rounded,
-                                  size: 18,
-                                  color: c.onHeroMuted,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    nudge,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: c.onHero,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                flex: 5,
-                                child: FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: c.warmAccent,
-                                    foregroundColor: c.onWarmAccent,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 12,
-                                    ),
-                                  ),
-                                  onPressed: () {
-                                    if (primaryGoal != null) {
-                                      showDepositSheet(
-                                        context,
-                                        controller: controller,
-                                        goal: primaryGoal,
-                                      );
-                                    } else {
-                                      showGoalEditorSheet(
-                                        context,
-                                        controller: controller,
-                                      );
-                                    }
-                                  },
-                                  icon: const Icon(Icons.add_rounded, size: 22),
-                                  label: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      primaryGoal != null
-                                          ? 'Пополнить'
-                                          : 'Создать цель',
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                flex: 4,
-                                child: FilledButton.tonalIcon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor:
-                                        Colors.white.withValues(alpha: 0.18),
-                                    foregroundColor: c.onHero,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 12,
-                                    ),
-                                  ),
-                                  onPressed: () => showIncomeSheet(
-                                    context,
-                                    controller: controller,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.south_west_rounded,
-                                    size: 18,
-                                  ),
-                                  label: const FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text('Доход'),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              IconButton.filledTonal(
-                                tooltip: 'Добавить расход',
-                                style: IconButton.styleFrom(
-                                  backgroundColor:
-                                      Colors.white.withValues(alpha: 0.18),
-                                  foregroundColor: c.onHero,
-                                  minimumSize: const Size(52, 52),
-                                ),
-                                onPressed: () => showExpenseEditorSheet(
-                                  context,
-                                  controller: controller,
-                                  defaultRecurring: false,
-                                ),
-                                icon: const Icon(Icons.north_east_rounded),
-                              ),
-                            ],
-                          ),
-                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        AppFormatters.money(primarySaved, cur),
+                        style: Theme.of(context).textTheme.displaySmall,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 4),
+                    Text(
+                      primaryGoal != null
+                          ? 'из ${AppFormatters.money(primaryTarget, cur)}  ·  осталось ${AppFormatters.moneyCompact(primaryRemaining, cur)}'
+                          : 'Нажмите «Создать цель», чтобы начать расчёт',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 14),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: primaryProgress,
+                        minHeight: 6,
+                        backgroundColor: c.cardTint,
+                        color: c.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () {
+                              if (primaryGoal != null) {
+                                showDepositSheet(
+                                  context,
+                                  controller: controller,
+                                  goal: primaryGoal,
+                                );
+                              } else {
+                                showGoalEditorSheet(
+                                  context,
+                                  controller: controller,
+                                );
+                              }
+                            },
+                            child: Text(
+                              primaryGoal != null ? 'Пополнить' : 'Создать цель',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => showIncomeSheet(
+                              context,
+                              controller: controller,
+                            ),
+                            child: const Text('Доход'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          onPressed: () => showExpenseEditorSheet(
+                            context,
+                            controller: controller,
+                            defaultRecurring: false,
+                          ),
+                          child: const Text('Расход'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
 
-                    // 2. Required Income Calculator Card (Gross & Net)
-                    Card(
+            // 2. Clean Required Income Plan Card (progressive disclosure for breakdown)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Нужно зарабатывать',
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        const InfoHelpButton(topic: HelpTopic.requiredIncome),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          fit: FlexFit.loose,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              settings.taxRegime.shortLabel,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${AppFormatters.money(plan.totalGrossNeededMonthly, cur)} / мес.',
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'до налога · чистыми ${AppFormatters.money(plan.totalNetNeededMonthly, cur)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 14),
+                    Divider(height: 1, color: c.border),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _QuietStatColumn(
+                            label: 'В неделю',
+                            value: AppFormatters.money(
+                              plan.totalGrossNeededWeekly,
+                              cur,
+                            ),
+                          ),
+                        ),
+                        Container(width: 1, height: 34, color: c.border),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 16),
+                            child: _QuietStatColumn(
+                              label: 'В день',
+                              value: AppFormatters.money(
+                                plan.totalGrossNeededDaily,
+                                cur,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () =>
+                          setState(() => _showBreakdown = !_showBreakdown),
                       child: Padding(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            Text(
+                              _showBreakdown
+                                  ? 'Скрыть детали расчёта'
+                                  : 'Подробнее о расчёте',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: c.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              _showBreakdown
+                                  ? Icons.keyboard_arrow_up_rounded
+                                  : Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: c.primary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_showBreakdown) ...[
+                      const SizedBox(height: 6),
+                      _SimpleRow(
+                        label: 'На цели (чистыми)',
+                        value: AppFormatters.money(plan.goalsMonthlyTotal, cur),
+                      ),
+                      _SimpleRow(
+                        label: settings.includeEmergencyInPlan
+                            ? 'Резервный фонд'
+                            : 'Резервный фонд (выключен)',
+                        value: AppFormatters.money(
+                          plan.emergencyIncludedMonthly,
+                          cur,
+                        ),
+                      ),
+                      _SimpleRow(
+                        label: 'Регулярные расходы',
+                        value: AppFormatters.money(
+                          plan.recurringExpensesMonthly,
+                          cur,
+                        ),
+                      ),
+                      _SimpleRow(
+                        label: 'Налог (${(plan.taxRate * 100).round()}%)',
+                        value: AppFormatters.money(plan.taxAmountMonthly, cur),
+                        bold: true,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 3. Quiet Emergency Fund Row + Streak Snapshot
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  if (emergencyGoal != null)
+                    InkWell(
+                      onTap: () => widget.onNavigateTab(1),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    'Сколько нужно зарабатывать',
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
-                                  ),
-                                ),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(16),
-                                  onTap: () => onNavigateTab(2),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: c.primaryContainer,
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                    child: Text(
-                                      '${settings.taxRegime.shortLabel} (${(plan.taxRate * 100).round()}%)',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w800,
-                                        color: c.primary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                '${AppFormatters.money(plan.totalGrossNeededMonthly, cur)} / мес.',
-                                style: Theme.of(context).textTheme.headlineMedium,
-                              ),
-                            ),
-                            Text(
-                              'до вычета налога (чистыми: ${AppFormatters.money(plan.totalNetNeededMonthly, cur)})',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            const SizedBox(height: 14),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _MiniMetricTile(
-                                    label: 'В неделю (до налога)',
-                                    value: AppFormatters.money(
-                                      plan.totalGrossNeededWeekly,
-                                      cur,
-                                    ),
-                                    icon: Icons.date_range_rounded,
-                                    color: c.primary,
-                                    bg: c.cardTint,
-                                  ),
+                                Icon(
+                                  Icons.shield_outlined,
+                                  size: 20,
+                                  color: c.teal,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: _MiniMetricTile(
-                                    label: 'В день (до налога)',
-                                    value: AppFormatters.money(
-                                      plan.totalGrossNeededDaily,
-                                      cur,
-                                    ),
-                                    icon: Icons.today_rounded,
-                                    color: c.teal,
-                                    bg: c.cardTint,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            _BreakdownLine(
-                              label: 'Цели (в месяц чистыми)',
-                              value: AppFormatters.money(
-                                plan.goalsMonthlyTotal,
-                                cur,
-                              ),
-                            ),
-                            _BreakdownLine(
-                              label: settings.includeEmergencyInPlan
-                                  ? 'Резервный фонд (в плане)'
-                                  : 'Резервный фонд (не включён)',
-                              value: AppFormatters.money(
-                                plan.emergencyIncludedMonthly,
-                                cur,
-                              ),
-                            ),
-                            _BreakdownLine(
-                              label: 'Регулярные расходы',
-                              value: AppFormatters.money(
-                                plan.recurringExpensesMonthly,
-                                cur,
-                              ),
-                            ),
-                            _BreakdownLine(
-                              label:
-                                  'Налог (${(plan.taxRate * 100).round()}%)',
-                              value: AppFormatters.money(
-                                plan.taxAmountMonthly,
-                                cur,
-                              ),
-                              isEmphasized: true,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 3. Milestones card (behavioral nudges)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Icons.emoji_events_rounded,
-                                    color: c.success, size: 22),
-                                const SizedBox(width: 8),
-                                Expanded(
                                   child: Text(
-                                    'Маленькие победы',
+                                    'Резервный фонд',
                                     style:
                                         Theme.of(context).textTheme.titleMedium,
                                   ),
                                 ),
                                 Text(
-                                  AppFormatters.percent(primaryProgress),
+                                  AppFormatters.percent(plan.emergencyProgress),
                                   style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: c.success,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            MilestoneStrip(progress: primaryProgress),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Регулярные небольшие пополнения поддерживают ритм и снижают стресс на длинной дистанции.',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 4. Emergency fund quick snapshot card
-                    if (emergencyGoal != null) ...[
-                      Card(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(22),
-                          onTap: () => onNavigateTab(1),
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(10),
-                                      decoration: BoxDecoration(
-                                        color: c.tealContainer,
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                      child: Icon(
-                                        Icons.shield_rounded,
-                                        color: c.teal,
-                                        size: 24,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Резерв «На чёрный день»',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium,
-                                          ),
-                                          Text(
-                                            'Цель: ${settings.emergencyMonthsTarget} мес. расходов',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Text(
-                                      AppFormatters.percent(
-                                          plan.emergencyProgress),
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800,
-                                        color: c.teal,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: LinearProgressIndicator(
-                                    value: plan.emergencyProgress,
-                                    minHeight: 10,
-                                    backgroundColor: c.cardTint,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
                                     color: c.teal,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        '${AppFormatters.moneyCompact(plan.emergencySaved, cur)} из ${AppFormatters.moneyCompact(plan.emergencyRecommendedTotal, cur)}',
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        'Совет: +${AppFormatters.moneyCompact(plan.emergencyMonthlySuggested, cur)}/мес',
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.end,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: c.teal,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 20,
+                                  color: c.textSecondary,
                                 ),
                               ],
                             ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // 5. Recent transactions card
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                            const SizedBox(height: 10),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: plan.emergencyProgress,
+                                minHeight: 5,
+                                backgroundColor: c.cardTint,
+                                color: c.teal,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                             Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Expanded(
+                                Flexible(
                                   child: Text(
-                                    'Последние движения',
+                                    '${AppFormatters.moneyCompact(plan.emergencySaved, cur)} из ${AppFormatters.moneyCompact(plan.emergencyRecommendedTotal, cur)}',
+                                    overflow: TextOverflow.ellipsis,
                                     style:
-                                        Theme.of(context).textTheme.titleMedium,
+                                        Theme.of(context).textTheme.bodySmall,
                                   ),
                                 ),
-                                TextButton(
-                                  onPressed: () => onNavigateTab(2),
-                                  child: const Text('Расходы'),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    '${settings.emergencyMonthsTarget} мес. расходов',
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.end,
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
                                 ),
                               ],
                             ),
-                            if (controller.transactions.isEmpty)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                child: Text(
-                                  'Здесь появятся ваши пополнения, доходы и автораспределения.',
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                              )
-                            else
-                              for (final tx
-                                  in controller.transactions.take(5)) ...[
-                                _TransactionTile(
-                                  tx: tx,
-                                  controller: controller,
-                                ),
-                                if (tx != controller.transactions.take(5).last)
-                                  Divider(height: 16, color: c.border),
-                              ],
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Center(
+                  if (emergencyGoal != null)
+                    Divider(height: 1, color: c.border),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 19,
+                          color: c.success,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            settings.streakCount > 0
+                                ? 'Серия накоплений: ${AppFormatters.daysRu(settings.streakCount)}'
+                                : 'Сделайте первый шаг сегодня',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                        const InfoHelpButton(
+                          topic: HelpTopic.streakAndMilestones,
+                          size: 18,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // 4. Clean Classic Transactions Header & List
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'ПОСЛЕДНИЕ ОПЕРАЦИИ',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => widget.onNavigateTab(2),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
                       child: Text(
-                        controller.rates.isFallback
-                            ? 'Базовый курс ЦБ РФ • потяните вниз для обновления'
-                            : 'Курс обновлён ${AppFormatters.dateTime(controller.rates.updatedAt)} (${controller.rates.source})',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall,
+                        'Все расходы',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: c.primary,
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StreakPill extends StatelessWidget {
-  const _StreakPill({required this.streakCount});
-  final int streakCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.pocket;
-    return Semantics(
-      label: 'Серия накоплений: $streakCount дней',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: c.warmContainer,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: c.warmAccent.withValues(alpha: 0.35)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.local_fire_department_rounded,
-              size: 18,
-              color: c.warmAccent,
             ),
-            const SizedBox(width: 4),
-            Text(
-              '$streakCount дн.',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: c.textPrimary,
+            const SizedBox(height: 6),
+            Card(
+              child: controller.transactions.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(
+                        'Здесь появятся ваши пополнения, доходы и расходы.',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        for (int i = 0;
+                            i < controller.transactions.take(5).length;
+                            i++) ...[
+                          _ClassicTxRow(
+                            tx: controller.transactions[i],
+                            controller: controller,
+                          ),
+                          if (i < controller.transactions.take(5).length - 1)
+                            Divider(height: 1, indent: 60, color: c.border),
+                        ],
+                      ],
+                    ),
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: Text(
+                controller.rates.isFallback
+                    ? 'Базовый курс ЦБ РФ · потяните вниз, чтобы обновить'
+                    : 'Курс: ${controller.rates.source} · ${AppFormatters.dateTime(controller.rates.updatedAt)}',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
           ],
@@ -706,76 +540,46 @@ class _StreakPill extends StatelessWidget {
   }
 }
 
-class _MiniMetricTile extends StatelessWidget {
-  const _MiniMetricTile({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-    required this.bg,
-  });
-
+class _QuietStatColumn extends StatelessWidget {
+  const _QuietStatColumn({required this.label, required this.value});
   final String label;
   final String value;
-  final IconData icon;
-  final Color color;
-  final Color bg;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 16, color: color),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: color,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: context.pocket.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _BreakdownLine extends StatelessWidget {
-  const _BreakdownLine({
+class _SimpleRow extends StatelessWidget {
+  const _SimpleRow({
     required this.label,
     required this.value,
-    this.isEmphasized = false,
+    this.bold = false,
   });
 
   final String label;
   final String value;
-  final bool isEmphasized;
+  final bool bold;
 
   @override
   Widget build(BuildContext context) {
@@ -788,18 +592,18 @@ class _BreakdownLine extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: 15,
-                fontWeight: isEmphasized ? FontWeight.w700 : FontWeight.w500,
-                color: isEmphasized ? c.textPrimary : c.textSecondary,
+                fontSize: 14,
+                fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+                color: bold ? c.textPrimary : c.textSecondary,
               ),
             ),
           ),
           Text(
             value,
             style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: isEmphasized ? c.primary : c.textPrimary,
+              fontSize: 14,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+              color: c.textPrimary,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -809,12 +613,8 @@ class _BreakdownLine extends StatelessWidget {
   }
 }
 
-class _TransactionTile extends StatelessWidget {
-  const _TransactionTile({
-    required this.tx,
-    required this.controller,
-  });
-
+class _ClassicTxRow extends StatelessWidget {
+  const _ClassicTxRow({required this.tx, required this.controller});
   final FinanceTransaction tx;
   final AppController controller;
 
@@ -822,88 +622,86 @@ class _TransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.pocket;
     final cur = controller.activeCurrency;
-    final converted = controller.convertToActive(tx.amount, tx.currency);
+    final amount = controller.convertToActive(tx.amount, tx.currency);
 
-    final (IconData icon, Color fg, Color bg, String sign) = switch (tx.type) {
+    final (IconData icon, String sign, Color amtColor) = switch (tx.type) {
       TransactionType.income => (
           Icons.south_west_rounded,
-          c.primary,
-          c.primaryContainer,
           '+',
+          c.success,
         ),
       TransactionType.goalDeposit => (
-          Icons.savings_rounded,
-          c.success,
-          c.successContainer,
+          Icons.savings_outlined,
           '+',
+          c.success,
         ),
       TransactionType.emergencyDeposit => (
-          Icons.shield_rounded,
-          c.teal,
-          c.tealContainer,
+          Icons.shield_outlined,
           '+',
+          c.teal,
         ),
       TransactionType.expense => (
-          Icons.receipt_long_rounded,
-          c.textSecondary,
-          c.cardTint,
+          Icons.north_east_rounded,
           '−',
+          c.textPrimary,
         ),
       TransactionType.goalWithdrawal => (
           Icons.swap_horiz_rounded,
-          c.textSecondary,
-          c.cardTint,
           '−',
+          c.textPrimary,
         ),
     };
 
-    return Row(
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(13),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: c.cardTint,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: c.textSecondary),
           ),
-          child: Icon(icon, color: fg, size: 22),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tx.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tx.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-              Text(
-                tx.splitSummary.isNotEmpty
-                    ? tx.splitSummary
-                    : '${tx.type.label} • ${AppFormatters.dayMonth(tx.date)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+                Text(
+                  tx.splitSummary.isNotEmpty
+                      ? tx.splitSummary
+                      : '${tx.type.label} · ${AppFormatters.dayMonth(tx.date)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          '$sign${AppFormatters.money(converted, cur)}',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            color: tx.isPositive ? fg : c.textPrimary,
-            fontFeatures: const [FontFeature.tabularFigures()],
+          const SizedBox(width: 8),
+          Text(
+            '$sign${AppFormatters.money(amount, cur)}',
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w600,
+              color: amtColor,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

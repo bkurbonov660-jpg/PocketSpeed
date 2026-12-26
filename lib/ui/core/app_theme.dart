@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Semantic cool-toned fintech color tokens (WCAG AA >= 4.5:1 verified).
+/// Classic, understated fintech color tokens inspired by Wise, Mercury & Apple Wallet.
+/// Quiet neutrals occupy ~90% of each screen; color is reserved strictly for key states.
+/// All text/action pairs maintain WCAG AA contrast (>= 4.5:1).
 @immutable
 class PocketColors extends ThemeExtension<PocketColors> {
   const PocketColors({
@@ -52,53 +54,53 @@ class PocketColors extends ThemeExtension<PocketColors> {
   final Color onHeroMuted;
 
   static const light = PocketColors(
-    canvas: Color(0xFFF2F7FA),
+    canvas: Color(0xFFF6F7F9), // quiet classic light gray-blue
     card: Color(0xFFFFFFFF),
-    cardTint: Color(0xFFE7F1F6),
-    border: Color(0xFFD2E2EC),
-    primary: Color(0xFF0B5A87), // ~7.1:1 on white
-    primaryContainer: Color(0xFFD9EEF9),
-    teal: Color(0xFF087570), // ~5.4:1 on white
-    tealContainer: Color(0xFFD4F2EF),
-    success: Color(0xFF107550), // ~5.6:1 on white
-    successContainer: Color(0xFFD4F2E4),
-    warmAccent: Color(0xFFB84E0E), // ~5.1:1 with white text
+    cardTint: Color(0xFFF0F3F6), // ultra-soft neutral fill
+    border: Color(0xFFE3E8EE), // crisp hairline divider
+    primary: Color(0xFF164B68), // classic deep slate-blue (~9.1:1 on white)
+    primaryContainer: Color(0xFFE8F0F5),
+    teal: Color(0xFF1F696B), // muted calm slate-teal (~6.2:1 on white)
+    tealContainer: Color(0xFFE7F2F2),
+    success: Color(0xFF1C6B4E), // restrained classic forest green (~6.4:1 on white)
+    successContainer: Color(0xFFE6F3EE),
+    warmAccent: Color(0xFFA6541D), // subdued terracotta accent (~5.1:1 w/ white)
     onWarmAccent: Color(0xFFFFFFFF),
-    warmContainer: Color(0xFFFFEBD9),
-    danger: Color(0xFFB02A1E), // ~6.4:1 on white
-    dangerContainer: Color(0xFFFDE4E1),
-    textPrimary: Color(0xFF0C2233), // ~15.8:1 on white
-    textSecondary: Color(0xFF395468), // ~7.6:1 on white
-    heroGradientStart: Color(0xFF084B73),
-    heroGradientMid: Color(0xFF0A6E78),
-    heroGradientEnd: Color(0xFF0E8068),
+    warmContainer: Color(0xFFF7EFE9),
+    danger: Color(0xFF9F322A), // muted crimson (~6.5:1 on white)
+    dangerContainer: Color(0xFFF9ECEA),
+    textPrimary: Color(0xFF141A21), // soft graphite ink (~17.5:1 on white)
+    textSecondary: Color(0xFF546170), // classic slate gray (~6.2:1 on white)
+    heroGradientStart: Color(0xFF164B68),
+    heroGradientMid: Color(0xFF1A5A6B),
+    heroGradientEnd: Color(0xFF1F696B),
     onHero: Color(0xFFFFFFFF),
-    onHeroMuted: Color(0xFFE0F4F5),
+    onHeroMuted: Color(0xFFDDE9EE),
   );
 
   static const dark = PocketColors(
-    canvas: Color(0xFF091520),
-    card: Color(0xFF122333),
-    cardTint: Color(0xFF183044),
-    border: Color(0xFF244058),
-    primary: Color(0xFF64C0F2), // ~7.4:1 on card
-    primaryContainer: Color(0xFF143C59),
-    teal: Color(0xFF42D6CE), // ~8.9:1 on card
-    tealContainer: Color(0xFF103F43),
-    success: Color(0xFF54DE9F), // ~9.2:1 on card
-    successContainer: Color(0xFF124031),
-    warmAccent: Color(0xFFF7A156), // ~7.9:1 with dark text
-    onWarmAccent: Color(0xFF1F1004),
-    warmContainer: Color(0xFF422811),
-    danger: Color(0xFFFF867A), // ~6.7:1 on card
-    dangerContainer: Color(0xFF471C19),
-    textPrimary: Color(0xFFEEF6FB), // ~14.7:1 on card
-    textSecondary: Color(0xFFAEC5D6), // ~8.2:1 on card
-    heroGradientStart: Color(0xFF0B3F61),
-    heroGradientMid: Color(0xFF0A5C66),
-    heroGradientEnd: Color(0xFF0C6B57),
-    onHero: Color(0xFFFFFFFF),
-    onHeroMuted: Color(0xFFD9F3F4),
+    canvas: Color(0xFF0E1318), // calm charcoal slate
+    card: Color(0xFF161D25),
+    cardTint: Color(0xFF1F2833),
+    border: Color(0xFF283340),
+    primary: Color(0xFF7BBCE0), // soft confident sky-slate (~7.8:1 on card)
+    primaryContainer: Color(0xFF1C2D3A),
+    teal: Color(0xFF69C5C3), // calm muted aqua (~8.1:1 on card)
+    tealContainer: Color(0xFF192E30),
+    success: Color(0xFF69CE9E), // soft sage green (~8.6:1 on card)
+    successContainer: Color(0xFF183026),
+    warmAccent: Color(0xFFE59D67), // soft warm sand (~7.5:1 w/ dark ink)
+    onWarmAccent: Color(0xFF1D1107),
+    warmContainer: Color(0xFF332418),
+    danger: Color(0xFFE58D84), // muted coral (~6.5:1 on card)
+    dangerContainer: Color(0xFF361F1E),
+    textPrimary: Color(0xFFEDF1F5), // soft crisp white (~14.7:1 on card)
+    textSecondary: Color(0xFF9AA7B5), // calm gray (~6.6:1 on card)
+    heroGradientStart: Color(0xFF161D25),
+    heroGradientMid: Color(0xFF161D25),
+    heroGradientEnd: Color(0xFF161D25),
+    onHero: Color(0xFFEDF1F5),
+    onHeroMuted: Color(0xFF9AA7B5),
   );
 
   @override
@@ -203,13 +205,13 @@ class AppTheme {
       primary: c.primary,
       onPrimary: brightness == Brightness.light
           ? const Color(0xFFFFFFFF)
-          : const Color(0xFF061A28),
+          : const Color(0xFF0A1924),
       primaryContainer: c.primaryContainer,
       onPrimaryContainer: c.textPrimary,
       secondary: c.teal,
       onSecondary: brightness == Brightness.light
           ? const Color(0xFFFFFFFF)
-          : const Color(0xFF041D1D),
+          : const Color(0xFF091B1B),
       secondaryContainer: c.tealContainer,
       onSecondaryContainer: c.textPrimary,
       tertiary: c.warmAccent,
@@ -232,65 +234,66 @@ class AppTheme {
         ? ThemeData.light().textTheme
         : ThemeData.dark().textTheme;
 
-    // Large, readable typography (>= 16sp body) with tabular figures for financial data.
+    // Classic, balanced mobile banking scale (calm & comfortable, not oversized).
     final textTheme = baseText
         .copyWith(
           displaySmall: TextStyle(
-            fontSize: 34,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.8,
+            fontSize: 28,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.5,
             color: c.textPrimary,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
           headlineMedium: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.4,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
             color: c.textPrimary,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
           headlineSmall: TextStyle(
-            fontSize: 22,
+            fontSize: 19,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.2,
             color: c.textPrimary,
           ),
           titleLarge: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w700,
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
             color: c.textPrimary,
           ),
           titleMedium: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
             color: c.textPrimary,
           ),
           bodyLarge: TextStyle(
-            fontSize: 16,
+            fontSize: 15.5,
             fontWeight: FontWeight.w500,
             height: 1.4,
             color: c.textPrimary,
           ),
           bodyMedium: TextStyle(
-            fontSize: 16,
+            fontSize: 14.5,
             fontWeight: FontWeight.w400,
-            height: 1.4,
+            height: 1.45,
             color: c.textSecondary,
           ),
           bodySmall: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
             height: 1.35,
             color: c.textSecondary,
           ),
           labelLarge: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
             color: c.textPrimary,
           ),
           labelMedium: TextStyle(
-            fontSize: 14,
+            fontSize: 12.5,
             fontWeight: FontWeight.w600,
+            letterSpacing: 0.4,
             color: c.textSecondary,
           ),
         )
@@ -306,15 +309,17 @@ class AppTheme {
       scaffoldBackgroundColor: c.canvas,
       textTheme: textTheme,
       extensions: [c],
+      dividerTheme: DividerThemeData(color: c.border, thickness: 1, space: 1),
       appBarTheme: AppBarTheme(
         backgroundColor: c.canvas,
         foregroundColor: c.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        titleSpacing: 16,
         titleTextStyle: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           color: c.textPrimary,
         ),
@@ -324,7 +329,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: c.border, width: 1),
         ),
       ),
@@ -332,12 +337,12 @@ class AppTheme {
         backgroundColor: c.card,
         surfaceTintColor: Colors.transparent,
         indicatorColor: c.primaryContainer,
-        height: 74,
+        height: 64,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? c.primary : c.textSecondary,
           );
         }),
@@ -345,60 +350,72 @@ class AppTheme {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             color: selected ? c.primary : c.textSecondary,
-            size: 26,
+            size: 22,
           );
         }),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.cardTint,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: c.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: c.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: c.primary, width: 2),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: c.primary, width: 1.5),
         ),
-        labelStyle: TextStyle(fontSize: 16, color: c.textSecondary),
-        hintStyle: TextStyle(fontSize: 16, color: c.textSecondary),
+        labelStyle: TextStyle(fontSize: 14.5, color: c.textSecondary),
+        hintStyle: TextStyle(fontSize: 14.5, color: c.textSecondary),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          minimumSize: const Size(44, 46),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 52),
-          side: BorderSide(color: c.border, width: 1.4),
+          minimumSize: const Size(44, 46),
+          side: BorderSide(color: c.border, width: 1),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: c.cardTint,
+        selectedColor: c.primaryContainer,
+        side: BorderSide(color: c.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        labelStyle: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+          color: c.textPrimary,
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: brightness == Brightness.light
-            ? const Color(0xFF0C2B40)
-            : const Color(0xFF1D3E56),
+            ? const Color(0xFF1A2430)
+            : const Color(0xFF23303E),
         contentTextStyle: const TextStyle(
           color: Colors.white,
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
