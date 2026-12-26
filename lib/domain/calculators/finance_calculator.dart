@@ -245,16 +245,20 @@ class FinanceCalculator {
       }
     }
 
+    final hasActivePlan = regularGoals.isNotEmpty || recurringMonthly > 0;
+
     // Emergency fund calculation based on N months of recurring expenses.
-    final recommendedEmergency = recurringMonthly > 0
-        ? recurringMonthly * settings.emergencyMonthsTarget
-        : (emergencyGoal != null
-            ? rates.convert(
-                emergencyGoal.targetAmount,
-                from: emergencyGoal.currency,
-                to: displayCurrency,
-              )
-            : 0.0);
+    final recommendedEmergency = !hasActivePlan
+        ? 0.0
+        : (recurringMonthly > 0
+            ? recurringMonthly * settings.emergencyMonthsTarget
+            : (emergencyGoal != null
+                ? rates.convert(
+                    emergencyGoal.targetAmount,
+                    from: emergencyGoal.currency,
+                    to: displayCurrency,
+                  )
+                : 0.0));
 
     final emergencySaved = emergencyGoal != null
         ? rates.convert(
@@ -267,7 +271,9 @@ class FinanceCalculator {
     final emergencyRemaining = math.max(0.0, recommendedEmergency - emergencySaved);
     final emergencyMonths = math.max(1, settings.emergencyPlanMonths);
     final emergencySuggestedMonthly =
-        emergencyRemaining > 0 ? emergencyRemaining / emergencyMonths : 0.0;
+        (hasActivePlan && emergencyGoal != null && emergencyRemaining > 0)
+            ? emergencyRemaining / emergencyMonths
+            : 0.0;
     final emergencyIncludedMonthly =
         settings.includeEmergencyInPlan ? emergencySuggestedMonthly : 0.0;
 

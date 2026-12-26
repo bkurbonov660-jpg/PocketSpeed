@@ -518,24 +518,10 @@ class LocalDatabaseService {
 
   Future<void> clearAllUserData() async {
     final db = await database;
-    final now = DateTime.now();
     await db.transaction((txn) async {
       await txn.delete('goals');
       await txn.delete('expenses');
       await txn.delete('transactions');
-      await txn.insert('goals', FinancialGoal(
-        id: 'goal_emergency',
-        title: 'На чёрный день',
-        targetAmount: 150000,
-        savedAmount: 0,
-        currency: AppCurrency.rub,
-        deadline: DateTime(now.year + 1, now.month, now.day),
-        createdAt: now,
-        isEmergencyFund: true,
-        iconKey: GoalIconKey.shield,
-        colorValue: 0xFF0B7A75,
-        note: 'Финансовая подушка безопасности',
-      ).toMap());
     });
   }
 

@@ -74,7 +74,7 @@ void main() {
 
     await service.clearAllUserData();
     expect((await service.getExpenses()), isEmpty);
-    expect((await service.getGoals()).single.isEmergencyFund, isTrue);
+    expect((await service.getGoals()), isEmpty);
 
     await service.restoreDemoData();
     expect((await service.getGoals()).length, 3);

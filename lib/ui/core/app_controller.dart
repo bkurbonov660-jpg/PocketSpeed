@@ -239,7 +239,36 @@ class AppController extends ChangeNotifier {
     if (target == null || target.isEmergencyFund) return;
     await _repository.saveGoal(target.copyWith(isPrimary: true));
     _goals = await _repository.loadGoals();
-    _statusMessage = 'Основная цель: «${target.title}»';
+    _statusMessage = 'Главная цель: «${target.title}»';
+    notifyListeners();
+  }
+
+  Future<void> enableEmergencyFund({double fallbackTarget = 100000}) async {
+    if (emergencyGoal != null) return;
+    final now = DateTime.now();
+    double monthlyLife = 0;
+    for (final exp in recurringExpenses) {
+      monthlyLife += convertToActive(exp.amount, exp.currency);
+    }
+    final target = monthlyLife > 0
+        ? monthlyLife * _settings.emergencyMonthsTarget
+        : fallbackTarget;
+    final em = FinancialGoal(
+      id: 'goal_emergency',
+      title: 'Заначка',
+      targetAmount: target,
+      savedAmount: 0,
+      currency: _activeCurrency,
+      deadline: DateTime(now.year + 1, now.month, now.day),
+      createdAt: now,
+      isEmergencyFund: true,
+      iconKey: GoalIconKey.shield,
+      colorValue: 0xFF0A6B4A,
+      note: 'На чёрный день',
+    );
+    await _repository.saveGoal(em);
+    _goals = await _repository.loadGoals();
+    _statusMessage = 'Заначка включена';
     notifyListeners();
   }
 

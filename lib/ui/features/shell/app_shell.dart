@@ -7,7 +7,7 @@ import '../goals/views/goals_screen.dart';
 import '../home/views/home_screen.dart';
 import '../settings/views/settings_screen.dart';
 
-/// Root 4-tab navigation shell («Главная», «Цели», «Расходы», «Настройки»).
+/// Root 4-tab shell with a distinctive detached floating pill navigation dock.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.controller});
 
@@ -58,28 +58,17 @@ class _AppShellState extends State<AppShell> {
     return showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
+        backgroundColor: c.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        icon: Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: c.successContainer,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(Icons.emoji_events_rounded, color: c.success, size: 32),
-        ),
-        title: const Text('Маленькая победа!'),
+        title: const Text('Отлично!'),
         content: Text(
           message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 16),
+          style: TextStyle(fontSize: 15.5, color: c.textPrimary),
         ),
-        actionsAlignment: MainAxisAlignment.center,
         actions: [
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: c.success),
             onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Отлично!'),
+            child: const Text('Дальше'),
           ),
         ],
       ),
@@ -98,17 +87,7 @@ class _AppShellState extends State<AppShell> {
         if (widget.controller.isLoading) {
           return Scaffold(
             body: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(color: context.pocket.primary),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Загружаем ваш спокойный план…',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
+              child: CircularProgressIndicator(color: context.pocket.primary),
             ),
           );
         }
@@ -123,43 +102,132 @@ class _AppShellState extends State<AppShell> {
           SettingsScreen(controller: widget.controller),
         ];
 
+        final c = context.pocket;
+        final isLight = Theme.of(context).brightness == Brightness.light;
+        final dockActive = isLight ? const Color(0xFF39E5A5) : c.primary;
+        final dockInactive = Colors.white.withValues(alpha: 0.62);
+
         return Scaffold(
+          extendBody: true,
           body: IndexedStack(index: _index, children: pages),
-          bottomNavigationBar: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: context.pocket.border, width: 1),
+          bottomNavigationBar: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+              child: Container(
+                height: 62,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                decoration: BoxDecoration(
+                  color: c.dockBg,
+                  borderRadius: BorderRadius.circular(32),
+                  border: Border.all(color: c.dockBorder, width: 1),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isLight ? 0.16 : 0.45),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    _DockItem(
+                      icon: Icons.bolt_rounded,
+                      label: 'План',
+                      selected: _index == 0,
+                      activeColor: dockActive,
+                      inactiveColor: dockInactive,
+                      onTap: () => _navigateTab(0),
+                    ),
+                    _DockItem(
+                      icon: Icons.flag_rounded,
+                      label: 'Цели',
+                      selected: _index == 1,
+                      activeColor: dockActive,
+                      inactiveColor: dockInactive,
+                      onTap: () => _navigateTab(1),
+                    ),
+                    _DockItem(
+                      icon: Icons.receipt_long_rounded,
+                      label: 'Траты',
+                      selected: _index == 2,
+                      activeColor: dockActive,
+                      inactiveColor: dockInactive,
+                      onTap: () => _navigateTab(2),
+                    ),
+                    _DockItem(
+                      icon: Icons.tune_rounded,
+                      label: 'Ещё',
+                      selected: _index == 3,
+                      activeColor: dockActive,
+                      inactiveColor: dockInactive,
+                      onTap: () => _navigateTab(3),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            child: NavigationBar(
-              selectedIndex: _index,
-              onDestinationSelected: _navigateTab,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: 'Главная',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.flag_outlined),
-                  selectedIcon: Icon(Icons.flag_rounded),
-                  label: 'Цели',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.account_balance_wallet_outlined),
-                  selectedIcon: Icon(Icons.account_balance_wallet_rounded),
-                  label: 'Расходы',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  selectedIcon: Icon(Icons.settings_rounded),
-                  label: 'Настройки',
-                ),
-              ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _DockItem extends StatelessWidget {
+  const _DockItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final Color activeColor;
+  final Color inactiveColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Material(
+        color: selected
+            ? activeColor.withValues(alpha: 0.16)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(26),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(26),
+          onTap: onTap,
+          child: SizedBox(
+            height: double.infinity,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 21,
+                  color: selected ? activeColor : inactiveColor,
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? activeColor : inactiveColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
