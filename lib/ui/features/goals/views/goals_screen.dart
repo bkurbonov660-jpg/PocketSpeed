@@ -10,7 +10,7 @@ import '../../../core/widgets/help_sheet.dart';
 import '../../expenses/views/transaction_sheets.dart';
 import 'goal_editor_sheet.dart';
 
-/// Ultra-simple Goals & Заначка screen matching Finora v3.0 Obsidian/Cream language.
+/// Compact Goals & Заначка screen with plain-language guidance matching Home.
 class GoalsScreen extends StatefulWidget {
   const GoalsScreen({super.key, required this.controller});
 
@@ -44,215 +44,265 @@ class _GoalsScreenState extends State<GoalsScreen> {
             style: IconButton.styleFrom(
               backgroundColor: c.primary,
               foregroundColor: c.onPrimary,
+              minimumSize: const Size(38, 38),
             ),
             onPressed: () =>
                 showGoalEditorSheet(context, controller: controller),
-            icon: const Icon(Icons.add_rounded, size: 22),
+            icon: const Icon(Icons.add_rounded, size: 20),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 112),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
-          // 1. Goals List
+          // Plain 1-line helper so anyone instantly understands this tab.
+          Text(
+            'Сюда добавляй вещи и мечты, на которые копишь. Сразу видно, сколько откладывать в день.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 14),
+
           if (regularGoals.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: c.card,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Column(
-                children: [
-                  Icon(Icons.flag_rounded, size: 36, color: c.primary),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Пока нет целей',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Назови, на что хочешь накопить — мы сразу посчитаем сумму в день.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => showGoalEditorSheet(
-                      context,
-                      controller: controller,
+            Material(
+              color: c.card,
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Целей пока нет',
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    child: const Text('Поставить цель'),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    const _SimpleStepLine('1', 'Назови вещь (например, телефон или авто)'),
+                    const SizedBox(height: 8),
+                    const _SimpleStepLine('2', 'Укажи цену и за сколько месяцев'),
+                    const SizedBox(height: 8),
+                    const _SimpleStepLine('3', 'Получи сумму в день и отслеживай прогресс'),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => showGoalEditorSheet(
+                        context,
+                        controller: controller,
+                      ),
+                      child: const Text('Поставить цель'),
+                    ),
+                  ],
+                ),
               ),
             )
           else
             for (final goal in regularGoals) ...[
               _GoalTileCard(goal: goal, controller: controller),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
             ],
 
           const SizedBox(height: 16),
 
-          // 2. Заначка (optional safety cushion — never forced when empty!)
+          // Optional Заначка section
           Row(
             children: [
-              Text(
-                'ЗАНАЧКА НА ЧЁРНЫЙ ДЕНЬ',
-                style: Theme.of(context).textTheme.labelMedium,
+              Expanded(
+                child: Text(
+                  'ЗАНАЧКА НА ЧЁРНЫЙ ДЕНЬ',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
               ),
               const InfoHelpButton(topic: HelpTopic.emergencyFund, size: 17),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           if (emergencyGoal == null)
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: c.card,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Отдельный запас на форс-мажор',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Обычно советуют 3–6 месяцев трат на жизнь. Включай, когда захочешь.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    onPressed: () => controller.enableEmergencyFund(),
-                    icon: const Icon(Icons.shield_outlined, size: 18),
-                    label: const Text('Включить заначку'),
-                  ),
-                ],
+            Material(
+              color: c.card,
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Запас на непредвиденные расходы',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Обычно копят на 3–6 месяцев жизни, чтобы не тратить деньги из основной цели.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => controller.enableEmergencyFund(),
+                      icon: const Icon(Icons.shield_outlined, size: 18),
+                      label: const Text('Включить заначку'),
+                    ),
+                  ],
+                ),
               ),
             )
           else
             Material(
               color: c.card,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(20),
               clipBehavior: Clip.antiAlias,
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                  Row(
-                    children: [
-                      Icon(Icons.shield_outlined, color: c.teal, size: 22),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Заначка',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      Text(
-                        AppFormatters.percent(plan.emergencyProgress),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: c.teal,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    AppFormatters.money(plan.emergencySaved, cur),
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  Text(
-                    plan.emergencyRecommendedTotal > 0
-                        ? 'Цель: ${AppFormatters.money(plan.emergencyRecommendedTotal, cur)} (${settings.emergencyMonthsTarget} мес. трат)'
-                        : 'Добавь траты на жизнь, чтобы мы посчитали цель автоматически',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(
-                      value: plan.emergencyProgress,
-                      minHeight: 10,
-                      backgroundColor: c.cardTint,
-                      color: c.teal,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: c.teal,
-                            foregroundColor:
-                                Theme.of(context).colorScheme.onSecondary,
-                          ),
-                          onPressed: () => showDepositSheet(
-                            context,
-                            controller: controller,
-                            goal: emergencyGoal,
-                          ),
-                          child: const Text('Пополнить'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton(
-                        onPressed: () =>
-                            setState(() => _editEmergency = !_editEmergency),
-                        child: Text(_editEmergency ? 'Готово' : 'Изменить'),
-                      ),
-                    ],
-                  ),
-                  if (_editEmergency) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      'На сколько месяцев жизни',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
+                    Row(
                       children: [
-                        for (final m in [3, 4, 5, 6])
-                          ChoiceChip(
-                            label: Text('$m мес.'),
-                            selected: settings.emergencyMonthsTarget == m,
-                            onSelected: (_) => controller.setEmergencySettings(
-                              targetMonths: m,
-                            ),
+                        Icon(Icons.shield_outlined, color: c.teal, size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Заначка',
+                            style: Theme.of(context).textTheme.titleLarge,
                           ),
+                        ),
+                        Text(
+                          AppFormatters.percent(plan.emergencyProgress),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: c.teal,
+                          ),
+                        ),
                       ],
                     ),
+                    const SizedBox(height: 6),
+                    Text(
+                      AppFormatters.money(plan.emergencySaved, cur),
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    Text(
+                      plan.emergencyRecommendedTotal > 0
+                          ? 'Цель: ${AppFormatters.money(plan.emergencyRecommendedTotal, cur)} (${settings.emergencyMonthsTarget} мес. трат)'
+                          : 'Добавь траты на жизнь, чтобы посчитать цель',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     const SizedBox(height: 10),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: settings.includeEmergencyInPlan,
-                      onChanged: (v) =>
-                          controller.setEmergencySettings(includeInPlan: v),
-                      title: const Text(
-                        'Считать вместе с доходом',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: plan.emergencyProgress,
+                        minHeight: 8,
+                        backgroundColor: c.cardTint,
+                        color: c.teal,
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: c.teal,
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.onSecondary,
+                              minimumSize: const Size(0, 44),
+                            ),
+                            onPressed: () => showDepositSheet(
+                              context,
+                              controller: controller,
+                              goal: emergencyGoal,
+                            ),
+                            child: const Text('Пополнить'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                          ),
+                          onPressed: () =>
+                              setState(() => _editEmergency = !_editEmergency),
+                          child: Text(_editEmergency ? 'Готово' : 'Изменить'),
+                        ),
+                      ],
+                    ),
+                    if (_editEmergency) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        'На сколько месяцев жизни',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final m in [3, 4, 5, 6])
+                            ChoiceChip(
+                              label: Text('$m мес'),
+                              selected: settings.emergencyMonthsTarget == m,
+                              onSelected: (_) =>
+                                  controller.setEmergencySettings(
+                                targetMonths: m,
+                              ),
+                            ),
+                        ],
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: settings.includeEmergencyInPlan,
+                        onChanged: (v) =>
+                            controller.setEmergencySettings(includeInPlan: v),
+                        title: const Text(
+                          'Считать вместе с доходом',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
                 ),
               ),
             ),
         ],
       ),
+    );
+  }
+}
+
+class _SimpleStepLine extends StatelessWidget {
+  const _SimpleStepLine(this.num, this.text);
+  final String num;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pocket;
+    return Row(
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: c.cardTint,
+            shape: BoxShape.circle,
+          ),
+          child: Text(
+            num,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: c.primary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+        ),
+      ],
     );
   }
 }
@@ -274,121 +324,125 @@ class _GoalTileCard extends StatelessWidget {
       rates: controller.rates,
     );
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      goal.isPrimary ? '${goal.title} · главная' : goal.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    Text(
-                      'Осталось ${AppFormatters.daysRu(goal.daysLeft())}',
-                      style: Theme.of(context).textTheme.bodySmall,
+    return Material(
+      color: c.card,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        goal.isPrimary ? '${goal.title} · главная' : goal.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Text(
+                        'Осталось ${AppFormatters.daysRu(goal.daysLeft())}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Действия',
+                  icon: Icon(Icons.more_horiz_rounded, color: c.textSecondary),
+                  onSelected: (v) {
+                    if (v == 'edit') {
+                      showGoalEditorSheet(
+                        context,
+                        controller: controller,
+                        existing: goal,
+                      );
+                    } else if (v == 'primary') {
+                      controller.setPrimaryGoal(goal.id);
+                    } else if (v == 'delete') {
+                      controller.deleteGoal(goal.id);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'edit', child: Text('Изменить')),
+                    if (!goal.isPrimary)
+                      const PopupMenuItem(
+                        value: 'primary',
+                        child: Text('Сделать главной'),
+                      ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Удалить', style: TextStyle(color: c.danger)),
                     ),
                   ],
                 ),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Действия',
-                icon: Icon(Icons.more_horiz_rounded, color: c.textSecondary),
-                onSelected: (v) {
-                  if (v == 'edit') {
-                    showGoalEditorSheet(
-                      context,
-                      controller: controller,
-                      existing: goal,
-                    );
-                  } else if (v == 'primary') {
-                    controller.setPrimaryGoal(goal.id);
-                  } else if (v == 'delete') {
-                    controller.deleteGoal(goal.id);
-                  }
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Изменить')),
-                  if (!goal.isPrimary)
-                    const PopupMenuItem(
-                      value: 'primary',
-                      child: Text('Сделать главной'),
-                    ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Удалить', style: TextStyle(color: c.danger)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  AppFormatters.money(saved, cur),
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'из ${AppFormatters.moneyCompact(target, cur)}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: goal.progress,
-              minHeight: 10,
-              backgroundColor: c.cardTint,
-              color: c.primary,
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${AppFormatters.money(req.daily, cur)} в день · ${AppFormatters.moneyCompact(req.monthly, cur)}/мес',
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    AppFormatters.money(saved, cur),
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
                 ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'из ${AppFormatters.moneyCompact(target, cur)}',
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: goal.progress,
+                minHeight: 8,
+                backgroundColor: c.cardTint,
+                color: c.primary,
               ),
-              const SizedBox(width: 8),
-              FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.primaryContainer,
-                  foregroundColor: c.primary,
-                  minimumSize: const Size(44, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: const StadiumBorder(),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${AppFormatters.money(req.daily, cur)}/день · ${AppFormatters.moneyCompact(req.monthly, cur)}/мес',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
-                onPressed: () => showDepositSheet(
-                  context,
-                  controller: controller,
-                  goal: goal,
+                const SizedBox(width: 8),
+                FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.primaryContainer,
+                    foregroundColor: c.primary,
+                    minimumSize: const Size(40, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: () => showDepositSheet(
+                    context,
+                    controller: controller,
+                    goal: goal,
+                  ),
+                  child: const Text('+ Внести', style: TextStyle(fontSize: 13)),
                 ),
-                child: const Text('+ Внести'),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

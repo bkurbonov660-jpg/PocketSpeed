@@ -79,6 +79,8 @@ class ExpenseItem {
     required this.isRecurring,
     required this.date,
     this.note = '',
+    this.isPaid = false,
+    this.paidDate,
   });
 
   final String id;
@@ -89,6 +91,8 @@ class ExpenseItem {
   final bool isRecurring;
   final DateTime date;
   final String note;
+  final bool isPaid;
+  final DateTime? paidDate;
 
   ExpenseItem copyWith({
     String? id,
@@ -99,6 +103,9 @@ class ExpenseItem {
     bool? isRecurring,
     DateTime? date,
     String? note,
+    bool? isPaid,
+    DateTime? paidDate,
+    bool clearPaidDate = false,
   }) {
     return ExpenseItem(
       id: id ?? this.id,
@@ -109,6 +116,8 @@ class ExpenseItem {
       isRecurring: isRecurring ?? this.isRecurring,
       date: date ?? this.date,
       note: note ?? this.note,
+      isPaid: isPaid ?? this.isPaid,
+      paidDate: clearPaidDate ? null : (paidDate ?? this.paidDate),
     );
   }
 
@@ -122,10 +131,13 @@ class ExpenseItem {
       'is_recurring': isRecurring ? 1 : 0,
       'date': date.toIso8601String(),
       'note': note,
+      'is_paid': isPaid ? 1 : 0,
+      'paid_date': paidDate?.toIso8601String(),
     };
   }
 
   factory ExpenseItem.fromMap(Map<String, Object?> map) {
+    final paidStr = map['paid_date'] as String?;
     return ExpenseItem(
       id: map['id'] as String,
       title: map['title'] as String,
@@ -135,6 +147,10 @@ class ExpenseItem {
       isRecurring: (map['is_recurring'] as int? ?? 1) == 1,
       date: DateTime.parse(map['date'] as String),
       note: (map['note'] as String?) ?? '',
+      isPaid: (map['is_paid'] as int? ?? 0) == 1,
+      paidDate: paidStr != null && paidStr.isNotEmpty
+          ? DateTime.tryParse(paidStr)
+          : null,
     );
   }
 }

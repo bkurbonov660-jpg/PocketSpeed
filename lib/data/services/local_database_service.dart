@@ -9,7 +9,7 @@ import '../../domain/models/finance_transaction.dart';
 import '../../domain/models/financial_goal.dart';
 import '../../domain/models/tax_regime.dart';
 
-/// SQLite persistence layer for goals, expenses, transactions, rates, and settings.
+/// SQLite persistence layer (v2). Starts clean with NO demo data.
 class LocalDatabaseService {
   LocalDatabaseService({
     Database? database,
@@ -17,7 +17,7 @@ class LocalDatabaseService {
   }) : _db = database;
 
   static const _dbName = 'pocketspeed_finance.db';
-  static const _dbVersion = 1;
+  static const _dbVersion = 2;
 
   Database? _db;
   final String? _customPath;
@@ -32,15 +32,40 @@ class LocalDatabaseService {
       version: _dbVersion,
       onCreate: (db, version) async {
         await _createSchema(db);
-        await _seedInitialData(db);
+        await _seedBaselineRatesAndSettings(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await _safeAddColumn(
+            db,
+            'ALTER TABLE expenses ADD COLUMN is_paid INTEGER NOT NULL DEFAULT 0',
+          );
+          await _safeAddColumn(
+            db,
+            'ALTER TABLE expenses ADD COLUMN paid_date TEXT',
+          );
+          await _safeAddColumn(
+            db,
+            'ALTER TABLE transactions ADD COLUMN allocated_expenses REAL NOT NULL DEFAULT 0',
+          );
+        }
       },
     );
     return _db!;
   }
 
-  static Future<void> createSchemaForTest(Database db) => _createSchema(db);
+  static Future<void> _safeAddColumn(Database db, String sql) async {
+    try {
+      await db.execute(sql);
+    } catch (_) {
+      // Column already exists.
+    }
+  }
 
-  static Future<void> seedDemoDataForTest(Database db) => _seedInitialData(db);
+  static Future<void> createSchemaForTest(Database db) async {
+    await _createSchema(db);
+    await _seedBaselineRatesAndSettings(db);
+  }
 
   static Future<void> _createSchema(Database db) async {
     await db.execute('''
@@ -69,7 +94,9 @@ class LocalDatabaseService {
         category TEXT NOT NULL,
         is_recurring INTEGER NOT NULL DEFAULT 1,
         date TEXT NOT NULL,
-        note TEXT NOT NULL DEFAULT ''
+        note TEXT NOT NULL DEFAULT '',
+        is_paid INTEGER NOT NULL DEFAULT 0,
+        paid_date TEXT
       )
     ''');
 
@@ -82,7 +109,8 @@ class LocalDatabaseService {
         currency_code TEXT NOT NULL,
         date TEXT NOT NULL,
         goal_id TEXT,
-        split_summary TEXT NOT NULL DEFAULT ''
+        split_summary TEXT NOT NULL DEFAULT '',
+        allocated_expenses REAL NOT NULL DEFAULT 0
       )
     ''');
 
@@ -104,182 +132,8 @@ class LocalDatabaseService {
     ''');
   }
 
-  static Future<void> _seedInitialData(Database db) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    final goals = [
-      FinancialGoal(
-        id: 'goal_apartment',
-        title: 'На квартиру',
-        targetAmount: 2000000,
-        savedAmount: 420000,
-        currency: AppCurrency.rub,
-        deadline: DateTime(now.year + 1, now.month, now.day),
-        createdAt: today.subtract(const Duration(days: 60)),
-        isPrimary: true,
-        iconKey: GoalIconKey.apartment,
-        colorValue: 0xFF0F5E8C,
-        note: 'Первый взнос за спокойное своё жильё',
-      ),
-      FinancialGoal(
-        id: 'goal_emergency',
-        title: 'На чёрный день',
-        targetAmount: 504000,
-        savedAmount: 95000,
-        currency: AppCurrency.rub,
-        deadline: DateTime(now.year + 1, now.month, now.day),
-        createdAt: today.subtract(const Duration(days: 60)),
-        isEmergencyFund: true,
-        iconKey: GoalIconKey.shield,
-        colorValue: 0xFF0B7A75,
-        note: 'Финансовая подушка на 6 месяцев спокойной жизни',
-      ),
-      FinancialGoal(
-        id: 'goal_education',
-        title: 'Обучение и рост',
-        targetAmount: 180000,
-        savedAmount: 62000,
-        currency: AppCurrency.rub,
-        deadline: DateTime(now.year, now.month + 6, now.day),
-        createdAt: today.subtract(const Duration(days: 30)),
-        iconKey: GoalIconKey.education,
-        colorValue: 0xFF137A55,
-        note: 'Профессиональный курс и оборудование',
-      ),
-    ];
-
-    for (final goal in goals) {
-      await db.insert(
-        'goals',
-        goal.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-
-    final expenses = [
-      ExpenseItem(
-        id: 'exp_rent',
-        title: 'Аренда квартиры',
-        amount: 38000,
-        currency: AppCurrency.rub,
-        category: ExpenseCategory.housing,
-        isRecurring: true,
-        date: today,
-        note: 'Оплата 5-го числа',
-      ),
-      ExpenseItem(
-        id: 'exp_utilities',
-        title: 'Коммуналка и интернет',
-        amount: 6500,
-        currency: AppCurrency.rub,
-        category: ExpenseCategory.utilities,
-        isRecurring: true,
-        date: today,
-      ),
-      ExpenseItem(
-        id: 'exp_food',
-        title: 'Продукты домой',
-        amount: 22000,
-        currency: AppCurrency.rub,
-        category: ExpenseCategory.food,
-        isRecurring: true,
-        date: today,
-      ),
-      ExpenseItem(
-        id: 'exp_transport',
-        title: 'Транспорт и проезд',
-        amount: 4500,
-        currency: AppCurrency.rub,
-        category: ExpenseCategory.transport,
-        isRecurring: true,
-        date: today,
-      ),
-      ExpenseItem(
-        id: 'exp_social',
-        title: 'На посиделки и кофе',
-        amount: 9000,
-        currency: AppCurrency.rub,
-        category: ExpenseCategory.social,
-        isRecurring: true,
-        date: today,
-        note: 'Встречи с друзьями без чувства вины',
-      ),
-      ExpenseItem(
-        id: 'exp_subs',
-        title: 'Подписки и зал',
-        amount: 4000,
-        currency: AppCurrency.rub,
-        category: ExpenseCategory.subscriptions,
-        isRecurring: true,
-        date: today,
-      ),
-      ExpenseItem(
-        id: 'exp_gift',
-        title: 'Подарок другу',
-        amount: 3500,
-        currency: AppCurrency.rub,
-        category: ExpenseCategory.family,
-        isRecurring: false,
-        date: today.subtract(const Duration(days: 2)),
-      ),
-    ];
-
-    for (final exp in expenses) {
-      await db.insert(
-        'expenses',
-        exp.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-
-    final txs = [
-      FinanceTransaction(
-        id: 'tx_1',
-        type: TransactionType.income,
-        title: 'Аванс за проект',
-        amount: 120000,
-        currency: AppCurrency.rub,
-        date: today.subtract(const Duration(days: 1)),
-        splitSummary: '50% цель • 20% резерв • 30% расходы',
-      ),
-      FinanceTransaction(
-        id: 'tx_2',
-        type: TransactionType.goalDeposit,
-        title: 'На квартиру',
-        amount: 60000,
-        currency: AppCurrency.rub,
-        date: today.subtract(const Duration(days: 1)),
-        goalId: 'goal_apartment',
-      ),
-      FinanceTransaction(
-        id: 'tx_3',
-        type: TransactionType.emergencyDeposit,
-        title: 'На чёрный день',
-        amount: 24000,
-        currency: AppCurrency.rub,
-        date: today.subtract(const Duration(days: 1)),
-        goalId: 'goal_emergency',
-      ),
-      FinanceTransaction(
-        id: 'tx_4',
-        type: TransactionType.expense,
-        title: 'Подарок другу',
-        amount: 3500,
-        currency: AppCurrency.rub,
-        date: today.subtract(const Duration(days: 2)),
-      ),
-    ];
-
-    for (final tx in txs) {
-      await db.insert(
-        'transactions',
-        tx.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-
-    // Seed baseline CBR rates from 2026-12-26 with stale timestamp so live sync runs on first open.
+  /// Seeds only offline currency rates and clean default settings (zero demo data).
+  static Future<void> _seedBaselineRatesAndSettings(Database db) async {
     final fallbackDate = DateTime(2026, 12, 26, 8, 0).toIso8601String();
     for (final currency in AppCurrency.values) {
       await db.insert(
@@ -294,12 +148,7 @@ class LocalDatabaseService {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
-
-    final defaultSettings = AppSettings(
-      streakCount: 5,
-      lastSavingDate: today.subtract(const Duration(days: 1)),
-    );
-    await _writeSettings(db, defaultSettings);
+    await _writeSettings(db, const AppSettings());
   }
 
   // ---- Goals ----
@@ -338,7 +187,7 @@ class LocalDatabaseService {
     final db = await database;
     final rows = await db.query(
       'expenses',
-      orderBy: 'is_recurring DESC, date DESC',
+      orderBy: 'is_recurring DESC, is_paid ASC, date DESC',
     );
     return rows.map(ExpenseItem.fromMap).toList();
   }
@@ -359,7 +208,7 @@ class LocalDatabaseService {
 
   // ---- Transactions ----
 
-  Future<List<FinanceTransaction>> getTransactions({int limit = 100}) async {
+  Future<List<FinanceTransaction>> getTransactions({int limit = 200}) async {
     final db = await database;
     final rows = await db.query(
       'transactions',
@@ -514,7 +363,7 @@ class LocalDatabaseService {
     });
   }
 
-  // ---- Reset / Seed ----
+  // ---- Reset ----
 
   Future<void> clearAllUserData() async {
     final db = await database;
@@ -523,16 +372,6 @@ class LocalDatabaseService {
       await txn.delete('expenses');
       await txn.delete('transactions');
     });
-  }
-
-  Future<void> restoreDemoData() async {
-    final db = await database;
-    await db.transaction((txn) async {
-      await txn.delete('goals');
-      await txn.delete('expenses');
-      await txn.delete('transactions');
-    });
-    await _seedInitialData(db);
   }
 
   Future<void> close() async {

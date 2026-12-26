@@ -51,6 +51,37 @@ class AppController extends ChangeNotifier {
       _expenses.where((e) => e.isRecurring).toList();
   List<ExpenseItem> get oneTimeExpenses =>
       _expenses.where((e) => !e.isRecurring).toList();
+  List<ExpenseItem> get unpaidOneTimeExpenses =>
+      _expenses.where((e) => !e.isRecurring && !e.isPaid).toList();
+
+  /// Total money allocated from incomes to the "На жизнь / Расходы" bucket this month.
+  double get expensesAllocatedThisMonth {
+    final now = DateTime.now();
+    double total = 0.0;
+    for (final tx in _transactions) {
+      if (tx.type == TransactionType.income &&
+          tx.date.year == now.year &&
+          tx.date.month == now.month &&
+          tx.allocatedExpenses > 0) {
+        total += convertToActive(tx.allocatedExpenses, tx.currency);
+      }
+    }
+    return total;
+  }
+
+  /// Total of closed (paid) one-time expenses in the current month.
+  double get closedOneTimeThisMonth {
+    final now = DateTime.now();
+    double total = 0.0;
+    for (final exp in oneTimeExpenses) {
+      if (!exp.isPaid) continue;
+      final d = exp.paidDate ?? exp.date;
+      if (d.year == now.year && d.month == now.month) {
+        total += convertToActive(exp.amount, exp.currency);
+      }
+    }
+    return total;
+  }
 
   List<FinanceTransaction> get transactions => _transactions;
   AppSettings get settings => _settings;
@@ -372,37 +403,53 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Adds income and automatically distributes it across Main Goal, Emergency Fund, and Expenses.
+  /// Adds income, optionally closes unpaid one-time expenses from it,
+  /// and distributes the amount across Main Goal, Заначка, and На жизнь (Expenses Pool).
   Future<void> addIncomeWithAutoSplit({
     required String title,
     required double amount,
     required AppCurrency currency,
     required bool applyAutoSplit,
-    double? customMainAmt,
-    double? customEmergencyAmt,
+    List<String> closeOneTimeExpenseIds = const [],
   }) async {
     if (amount <= 0) return;
     final now = DateTime.now();
 
+    // Calculate total of unpaid one-time expenses the user wants to close right now.
+    final toClose = _expenses
+        .where((e) =>
+            !e.isRecurring &&
+            !e.isPaid &&
+            closeOneTimeExpenseIds.contains(e.id))
+        .toList();
+    double closedTotal = 0.0;
+    for (final exp in toClose) {
+      closedTotal += _rates.convert(exp.amount, from: exp.currency, to: currency);
+    }
+    final netForSplit = (amount - closedTotal).clamp(0.0, amount);
+
     final split = FinanceCalculator.splitIncome(
-      amount: amount,
+      amount: netForSplit,
       mainGoalPct: _settings.splitMainGoalPct,
       emergencyPct: _settings.splitEmergencyPct,
       expensesPct: _settings.splitExpensesPct,
     );
 
-    final mainPart = applyAutoSplit
-        ? (customMainAmt ?? split.mainGoalAmount).clamp(0.0, amount)
-        : 0.0;
-    final emergencyPart = applyAutoSplit
-        ? (customEmergencyAmt ?? split.emergencyAmount)
-            .clamp(0.0, (amount - mainPart).clamp(0.0, amount))
-        : 0.0;
-    final expensesPart = (amount - mainPart - emergencyPart).clamp(0.0, amount);
+    final mainPart = applyAutoSplit ? split.mainGoalAmount : 0.0;
+    final emergencyPart = applyAutoSplit ? split.emergencyAmount : 0.0;
+    final expensesPart = applyAutoSplit ? split.expensesAmount : netForSplit;
 
-    final summaryText = applyAutoSplit
-        ? 'Цель ${_settings.splitMainGoalPct}% • Резерв ${_settings.splitEmergencyPct}% • Расходы ${_settings.splitExpensesPct}%'
-        : 'Без автораспределения';
+    final parts = <String>[];
+    if (toClose.isNotEmpty) {
+      parts.add('Закрыто разовых: ${toClose.length}');
+    }
+    if (applyAutoSplit) {
+      parts.add(
+        '${_settings.splitMainGoalPct}% мечта · ${_settings.splitEmergencyPct}% заначка · ${_settings.splitExpensesPct}% жизнь',
+      );
+    } else {
+      parts.add('Вся сумма на жизнь');
+    }
 
     await _repository.recordTransaction(
       FinanceTransaction(
@@ -412,9 +459,27 @@ class AppController extends ChangeNotifier {
         amount: amount,
         currency: currency,
         date: now,
-        splitSummary: summaryText,
+        splitSummary: parts.join(' · '),
+        allocatedExpenses: expensesPart,
       ),
     );
+
+    // Mark chosen one-time expenses as paid and log closing entries.
+    for (final exp in toClose) {
+      await _repository.saveExpense(
+        exp.copyWith(isPaid: true, paidDate: now),
+      );
+      await _repository.recordTransaction(
+        FinanceTransaction(
+          id: 'tx_close_${now.microsecondsSinceEpoch}_${exp.id}',
+          type: TransactionType.expense,
+          title: 'Закрыто: ${exp.title}',
+          amount: exp.amount,
+          currency: exp.currency,
+          date: now,
+        ),
+      );
+    }
 
     final mainGoal = primaryGoal;
     final emergency = emergencyGoal;
@@ -428,7 +493,7 @@ class AppController extends ChangeNotifier {
         FinanceTransaction(
           id: 'tx_m_${now.microsecondsSinceEpoch + 1}',
           type: TransactionType.goalDeposit,
-          title: 'Авто: ${mainGoal.title}',
+          title: 'Из дохода: ${mainGoal.title}',
           amount: mainPart,
           currency: currency,
           date: now,
@@ -446,7 +511,7 @@ class AppController extends ChangeNotifier {
         FinanceTransaction(
           id: 'tx_e_${now.microsecondsSinceEpoch + 2}',
           type: TransactionType.emergencyDeposit,
-          title: 'Авто: ${emergency.title}',
+          title: 'Из дохода: ${emergency.title}',
           amount: emergencyPart,
           currency: currency,
           date: now,
@@ -460,11 +525,14 @@ class AppController extends ChangeNotifier {
     }
 
     _goals = await _repository.loadGoals();
+    _expenses = await _repository.loadExpenses();
     _transactions = await _repository.loadTransactions();
 
+    final closedNote =
+        toClose.isNotEmpty ? ' Закрыто разовых трат: ${toClose.length}.' : '';
     _statusMessage = applyAutoSplit
-        ? 'Доход распределён! На текущие расходы осталось ${expensesPart.round()} ${currency.symbol}.'
-        : 'Доход добавлен в историю.';
+        ? 'На жизнь добавлено ${expensesPart.round()} ${currency.symbol}.$closedNote'
+        : 'Доход записан.$closedNote';
     notifyListeners();
   }
 
@@ -489,8 +557,26 @@ class AppController extends ChangeNotifier {
     _expenses = await _repository.loadExpenses();
     await _syncEmergencyTargetIfNeeded();
     _statusMessage = isNew
-        ? 'Расход учтён. План мягко пересчитан.'
-        : 'Расход «${item.title}» обновлён.';
+        ? 'Трата добавлена. План обновлён.'
+        : 'Трата «${item.title}» сохранена.';
+    notifyListeners();
+  }
+
+  Future<void> toggleExpensePaid(String id) async {
+    final exp = _expenses.where((e) => e.id == id).firstOrNull;
+    if (exp == null || exp.isRecurring) return;
+    final nextPaid = !exp.isPaid;
+    await _repository.saveExpense(
+      exp.copyWith(
+        isPaid: nextPaid,
+        paidDate: nextPaid ? DateTime.now() : null,
+        clearPaidDate: !nextPaid,
+      ),
+    );
+    _expenses = await _repository.loadExpenses();
+    _statusMessage = nextPaid
+        ? '«${exp.title}» отмечена как закрытая.'
+        : '«${exp.title}» снова открыта.';
     notifyListeners();
   }
 
@@ -498,7 +584,7 @@ class AppController extends ChangeNotifier {
     await _repository.deleteExpense(id);
     _expenses = await _repository.loadExpenses();
     await _syncEmergencyTargetIfNeeded();
-    _statusMessage = 'Расход удалён.';
+    _statusMessage = 'Трата удалена.';
     notifyListeners();
   }
 
@@ -509,21 +595,7 @@ class AppController extends ChangeNotifier {
     _goals = await _repository.loadGoals();
     _expenses = await _repository.loadExpenses();
     _transactions = await _repository.loadTransactions();
-    _statusMessage = 'Данные очищены — можно начать с чистого листа.';
-    notifyListeners();
-  }
-
-  Future<void> restoreDemoData() async {
-    await _repository.restoreDemoData();
-    _settings = _settings.copyWith(
-      streakCount: 5,
-      lastSavingDate: DateTime.now().subtract(const Duration(days: 1)),
-    );
-    await _repository.saveSettings(_settings);
-    _goals = await _repository.loadGoals();
-    _expenses = await _repository.loadExpenses();
-    _transactions = await _repository.loadTransactions();
-    _statusMessage = 'Загружен демо-пример «2 000 000 ₽ на квартиру».';
+    _statusMessage = 'Все данные удалены.';
     notifyListeners();
   }
 

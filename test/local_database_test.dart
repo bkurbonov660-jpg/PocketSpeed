@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketspeed/data/services/local_database_service.dart';
 import 'package:pocketspeed/domain/models/app_currency.dart';
 import 'package:pocketspeed/domain/models/expense_item.dart';
+import 'package:pocketspeed/domain/models/finance_transaction.dart';
 import 'package:pocketspeed/domain/models/financial_goal.dart';
 import 'package:pocketspeed/domain/models/tax_regime.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -10,29 +11,27 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
-  test('SQLite schema seeds demo data and persists CRUD changes', () async {
+  test('SQLite v2 starts clean with no demo data and persists paid/pool fields',
+      () async {
     final db = await openDatabase(
       inMemoryDatabasePath,
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await LocalDatabaseService.createSchemaForTest(db);
-        await LocalDatabaseService.seedDemoDataForTest(db);
       },
     );
 
     final service = LocalDatabaseService(database: db);
 
-    final goals = await service.getGoals();
-    expect(goals.length, 3);
-    expect(goals.any((g) => g.isPrimary && g.title == 'На квартиру'), isTrue);
-    expect(goals.any((g) => g.isEmergencyFund), isTrue);
+    // Zero demo data on fresh install!
+    expect(await service.getGoals(), isEmpty);
+    expect(await service.getExpenses(), isEmpty);
+    expect(await service.getTransactions(), isEmpty);
 
-    final expenses = await service.getExpenses();
-    expect(expenses.length, 7);
-
-    final newGoal = FinancialGoal(
+    // Insert & verify goal CRUD.
+    final goal = FinancialGoal(
       id: 'goal_trip',
-      title: 'Поездка в горы',
+      title: 'Поездка',
       targetAmount: 12000,
       savedAmount: 2000,
       currency: AppCurrency.tjs,
@@ -40,44 +39,64 @@ void main() {
       createdAt: DateTime(2026, 12, 26),
       isPrimary: true,
     );
-    await service.upsertGoal(newGoal);
-    final updatedGoals = await service.getGoals();
-    expect(updatedGoals.where((g) => g.isPrimary).single.id, 'goal_trip');
+    await service.upsertGoal(goal);
+    expect((await service.getGoals()).single.id, 'goal_trip');
 
+    // Insert unpaid one-time expense then mark paid.
+    final paidTime = DateTime(2026, 12, 26, 14, 0);
     await service.upsertExpense(
       ExpenseItem(
-        id: 'exp_tea',
-        title: 'Чай с друзьями',
-        amount: 250,
-        currency: AppCurrency.tjs,
-        category: ExpenseCategory.social,
+        id: 'exp_once',
+        title: 'Подарок',
+        amount: 3500,
+        currency: AppCurrency.rub,
+        category: ExpenseCategory.family,
         isRecurring: false,
         date: DateTime(2026, 12, 26),
       ),
     );
-    expect((await service.getExpenses()).length, 8);
+    final loadedExp = (await service.getExpenses()).single;
+    expect(loadedExp.isPaid, isFalse);
 
+    await service.upsertExpense(
+      loadedExp.copyWith(isPaid: true, paidDate: paidTime),
+    );
+    final closedExp = (await service.getExpenses()).single;
+    expect(closedExp.isPaid, isTrue);
+    expect(closedExp.paidDate, paidTime);
+
+    // Insert income transaction with exact allocatedExpenses value.
+    await service.insertTransaction(
+      FinanceTransaction(
+        id: 'tx_inc_1',
+        type: TransactionType.income,
+        title: 'Зарплата',
+        amount: 100000,
+        currency: AppCurrency.rub,
+        date: DateTime(2026, 12, 26),
+        allocatedExpenses: 30000,
+      ),
+    );
+    expect((await service.getTransactions()).single.allocatedExpenses, 30000);
+
+    // Settings persist cleanly.
     final settings = await service.getSettings();
     await service.saveSettings(
       settings.copyWith(
         primaryCurrency: AppCurrency.tjs,
         taxRegime: TaxRegime.npd6,
         splitMainGoalPct: 60,
-        splitEmergencyPct: 20,
-        splitExpensesPct: 20,
       ),
     );
-    final reloadedSettings = await service.getSettings();
-    expect(reloadedSettings.primaryCurrency, AppCurrency.tjs);
-    expect(reloadedSettings.taxRegime, TaxRegime.npd6);
-    expect(reloadedSettings.splitMainGoalPct, 60);
+    final reloaded = await service.getSettings();
+    expect(reloaded.primaryCurrency, AppCurrency.tjs);
+    expect(reloaded.taxRegime, TaxRegime.npd6);
+    expect(reloaded.splitMainGoalPct, 60);
 
     await service.clearAllUserData();
-    expect((await service.getExpenses()), isEmpty);
-    expect((await service.getGoals()), isEmpty);
-
-    await service.restoreDemoData();
-    expect((await service.getGoals()).length, 3);
+    expect(await service.getExpenses(), isEmpty);
+    expect(await service.getGoals(), isEmpty);
+    expect(await service.getTransactions(), isEmpty);
 
     await service.close();
   });

@@ -76,6 +76,4 @@ class FinanceRepository {
   Future<void> disableDailyReminder() => _notifications.cancelDailyReminder();
 
   Future<void> clearAllUserData() => _db.clearAllUserData();
-
-  Future<void> restoreDemoData() => _db.restoreDemoData();
 }

@@ -29,6 +29,7 @@ class FinanceTransaction {
     required this.date,
     this.goalId,
     this.splitSummary = '',
+    this.allocatedExpenses = 0,
   });
 
   final String id;
@@ -39,6 +40,9 @@ class FinanceTransaction {
   final DateTime date;
   final String? goalId;
   final String splitSummary;
+
+  /// Portion of an income automatically reserved for living expenses this month.
+  final double allocatedExpenses;
 
   bool get isPositive =>
       type == TransactionType.income ||
@@ -55,6 +59,7 @@ class FinanceTransaction {
       'date': date.toIso8601String(),
       'goal_id': goalId,
       'split_summary': splitSummary,
+      'allocated_expenses': allocatedExpenses,
     };
   }
 
@@ -68,6 +73,8 @@ class FinanceTransaction {
       date: DateTime.parse(map['date'] as String),
       goalId: map['goal_id'] as String?,
       splitSummary: (map['split_summary'] as String?) ?? '',
+      allocatedExpenses:
+          (map['allocated_expenses'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }

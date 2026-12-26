@@ -7,8 +7,10 @@ import '../../../core/formatters.dart';
 import '../../../core/widgets/help_sheet.dart';
 import '../../help/views/faq_screen.dart';
 import '../../help/views/guide_screen.dart';
+import '../../help/views/legal_screen.dart';
 
-/// Clean, uncluttered «Ещё» (More & Settings) screen with Guide, FAQ, and simple controls.
+/// Clean, compact «Ещё» screen with Help, Guide, FAQ, Privacy Policy, User Agreement, and settings.
+/// Zero demo mode buttons!
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.controller});
 
@@ -77,32 +79,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Ещё')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 6, 20, 112),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
-          _Header('ПОМОЩЬ'),
+          Text(
+            'Валюта, правила деления дохода, подсказки и документы.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 14),
+
+          const _Header('ПОМОЩЬ И ОБУЧЕНИЕ'),
           _GroupCard(
             children: [
               ListTile(
+                dense: true,
                 leading: Icon(Icons.menu_book_outlined, color: c.primary),
                 title: const Text('Как пользоваться'),
-                subtitle: const Text('Короткая инструкция'),
+                subtitle: const Text('Короткая инструкция по шагам'),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const GuideScreen()),
                 ),
               ),
-              Divider(height: 1, indent: 56, color: c.border),
+              Divider(height: 1, indent: 54, color: c.border),
               ListTile(
+                dense: true,
                 leading: Icon(Icons.quiz_outlined, color: c.primary),
                 title: const Text('Частые вопросы (FAQ)'),
-                subtitle: const Text('Простые ответы на всё'),
+                subtitle: const Text('Простые ответы и поиск'),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const FaqScreen()),
                 ),
               ),
-              Divider(height: 1, indent: 56, color: c.border),
+              Divider(height: 1, indent: 54, color: c.border),
               ListTile(
+                dense: true,
                 leading: Icon(Icons.help_outline_rounded, color: c.primary),
                 title: const Text('Как считается план?'),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -111,13 +122,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
 
-          _Header('ДЕНЬГИ'),
+          const _Header('ДЕНЬГИ'),
           _GroupCard(
             children: [
               ListTile(
-                leading: Icon(Icons.currency_exchange_rounded, color: c.textSecondary),
+                dense: true,
+                leading: Icon(
+                  Icons.currency_exchange_rounded,
+                  color: c.textSecondary,
+                ),
                 title: const Text('Основная валюта'),
                 trailing: Text(
                   '${primary.code} ${primary.symbol}',
@@ -128,8 +143,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 onTap: () => _pickCurrency(context, controller),
               ),
-              Divider(height: 1, indent: 56, color: c.border),
+              Divider(height: 1, indent: 54, color: c.border),
               ListTile(
+                dense: true,
                 leading: Icon(Icons.sync_rounded, color: c.textSecondary),
                 title: const Text('Курсы валют'),
                 subtitle: Text(
@@ -143,25 +159,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 onTap: () => setState(() => _showRates = !_showRates),
               ),
-              if (_showRates) ...[
+              if (_showRates)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                   child: Column(
                     children: [
                       for (final item in rateItems)
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          padding: const EdgeInsets.symmetric(vertical: 3),
                           child: Row(
                             children: [
                               Expanded(
                                 child: Text(
                                   '${item.unit.round()} ${item.currency.code}',
-                                  style: Theme.of(context).textTheme.bodyMedium,
+                                  style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ),
                               Text(
                                 '${AppFormatters.rate(rates.convert(item.unit, from: item.currency, to: primary))} ${primary.symbol}',
                                 style: const TextStyle(
+                                  fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
                                   fontFeatures: [FontFeature.tabularFigures()],
                                 ),
@@ -169,10 +186,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ],
                           ),
                         ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 42),
+                          ),
                           onPressed: controller.isRefreshingRates
                               ? null
                               : () => controller.refreshRates(
@@ -188,10 +208,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-              ],
-              Divider(height: 1, indent: 56, color: c.border),
+              Divider(height: 1, indent: 54, color: c.border),
               ListTile(
-                leading: Icon(Icons.pie_chart_outline_rounded, color: c.textSecondary),
+                dense: true,
+                leading: Icon(
+                  Icons.pie_chart_outline_rounded,
+                  color: c.textSecondary,
+                ),
                 title: const Text('Делить доход'),
                 subtitle: Text(
                   '${s.splitMainGoalPct}% мечта · ${s.splitEmergencyPct}% заначка · ${s.splitExpensesPct}% жизнь',
@@ -206,12 +229,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               if (_showSplit)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Wrap(
-                        spacing: 8,
+                        spacing: 6,
+                        runSpacing: 6,
                         children: [
                           ActionChip(
                             label: const Text('50 / 20 / 30'),
@@ -227,7 +251,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       Text(
                         'Мечта: $_mainPct% · Заначка: $_emergencyPct% · Жизнь: $_expensesPct%',
                         style: Theme.of(context).textTheme.bodySmall,
@@ -249,6 +273,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         },
                       ),
                       FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                        ),
                         onPressed: () {
                           controller.setAutoSplit(
                             mainGoalPct: _mainPct,
@@ -264,26 +291,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
 
-          _Header('ВИД И НАПОМИНАНИЯ'),
+          const _Header('ВИД И НАПОМИНАНИЯ'),
           _GroupCard(
             children: [
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
                       'Тема',
                       style: TextStyle(
-                        fontSize: 15.5,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Wrap(
-                      spacing: 8,
+                      spacing: 6,
                       children: [
                         ChoiceChip(
                           label: const Text('Авто'),
@@ -310,6 +337,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               Divider(height: 1, color: c.border),
               SwitchListTile(
+                dense: true,
                 value: s.remindersEnabled,
                 onChanged: (v) => controller.setReminders(enabled: v),
                 title: const Text('Напоминать каждый день'),
@@ -319,22 +347,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
 
-          _Header('ДАННЫЕ'),
+          const _Header('ДОКУМЕНТЫ'),
           _GroupCard(
             children: [
               ListTile(
-                leading: const Icon(Icons.play_circle_outline_rounded),
-                title: const Text('Показать пример'),
-                subtitle: const Text('«На квартиру» 2 000 000 ₽'),
-                onTap: () async {
-                  await controller.restoreDemoData();
-                  _syncFromController();
-                },
+                dense: true,
+                leading: Icon(Icons.privacy_tip_outlined, color: c.textSecondary),
+                title: const Text('Политика конфиденциальности'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        const LegalScreen(type: LegalDocType.privacy),
+                  ),
+                ),
               ),
-              Divider(height: 1, indent: 56, color: c.border),
+              Divider(height: 1, indent: 54, color: c.border),
               ListTile(
+                dense: true,
+                leading: Icon(Icons.description_outlined, color: c.textSecondary),
+                title: const Text('Пользовательское соглашение'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LegalScreen(type: LegalDocType.terms),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          const _Header('ДАННЫЕ'),
+          _GroupCard(
+            children: [
+              ListTile(
+                dense: true,
                 leading: Icon(Icons.delete_outline_rounded, color: c.danger),
                 title: Text(
                   'Удалить всё и начать заново',
@@ -344,10 +394,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           Center(
             child: Text(
-              'Finora v3.0 · всё хранится на телефоне',
+              'Finora v4.0 · все данные только на телефоне',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -369,7 +419,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         shrinkWrap: true,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text(
               'Основная валюта',
               style: Theme.of(ctx).textTheme.titleLarge,
@@ -377,6 +427,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           for (final cur in AppCurrency.values)
             ListTile(
+              dense: true,
               title: Text('${cur.code} · ${cur.nameRu}'),
               trailing: controller.settings.primaryCurrency == cur
                   ? Icon(Icons.check_rounded, color: ctx.pocket.primary)
@@ -386,7 +437,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Navigator.of(ctx).pop();
               },
             ),
-          const SizedBox(height: 12),
+          SizedBox(height: MediaQuery.viewPaddingOf(ctx).bottom + 12),
         ],
       ),
     );
@@ -402,7 +453,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: ctx.pocket.card,
         title: const Text('Очистить всё?'),
         content: const Text(
-          'Все цели, траты и записи удалятся с телефона. Можно начать заново с пустого экрана.',
+          'Все цели, траты и записи удалятся с телефона. Можно начать заново.',
         ),
         actions: [
           TextButton(
@@ -434,7 +485,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
       child: Text(text, style: Theme.of(context).textTheme.labelMedium),
     );
   }
@@ -448,7 +499,7 @@ class _GroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: context.pocket.card,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
     );

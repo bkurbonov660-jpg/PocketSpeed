@@ -8,7 +8,13 @@ import '../../../core/app_controller.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/formatters.dart';
 
-/// Opens a calm bottom sheet to top up (or gently withdraw from) a goal.
+double _sheetBottomPad(BuildContext context) {
+  return MediaQuery.viewInsetsOf(context).bottom +
+      MediaQuery.viewPaddingOf(context).bottom +
+      20;
+}
+
+/// Top up (or gently withdraw from) a goal or Заначка.
 Future<void> showDepositSheet(
   BuildContext context, {
   required AppController controller,
@@ -22,7 +28,7 @@ Future<void> showDepositSheet(
     showDragHandle: true,
     backgroundColor: context.pocket.card,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) => _DepositSheet(
       controller: controller,
@@ -76,7 +82,7 @@ class _DepositSheetState extends State<_DepositSheet> {
   Future<void> _submit() async {
     final amount = AppFormatters.parseAmount(_amountCtrl.text);
     if (amount == null || amount <= 0) {
-      setState(() => _error = 'Введите сумму больше нуля');
+      setState(() => _error = 'Введи сумму больше нуля');
       return;
     }
 
@@ -109,52 +115,45 @@ class _DepositSheetState extends State<_DepositSheet> {
                 ? [50000.0, 100000.0, 300000.0, 1000000.0]
                 : [1000.0, 5000.0, 10000.0, 25000.0];
 
-    final currentConverted = widget.controller.convertCurrency(
+    final currentConv = widget.controller.convertCurrency(
       widget.goal.savedAmount,
       from: widget.goal.currency,
       to: _currency,
     );
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        4,
-        20,
-        MediaQuery.viewInsetsOf(context).bottom + 24,
-      ),
+      padding: EdgeInsets.fromLTRB(18, 2, 18, _sheetBottomPad(context)),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              _isWithdraw ? 'Взять из цели' : 'Пополнить цель',
-              style: Theme.of(context).textTheme.headlineSmall,
+              _isWithdraw ? 'Снять из «${widget.goal.title}»' : 'Пополнить «${widget.goal.title}»',
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
-              '«${widget.goal.title}» • уже накоплено ${AppFormatters.money(currentConverted, _currency)}',
-              style: Theme.of(context).textTheme.bodyMedium,
+              'Сейчас накоплено: ${AppFormatters.money(currentConv, _currency)}',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-            const SizedBox(height: 16),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(
-                  value: false,
-                  label: Text('Пополнить'),
-                  icon: Icon(Icons.add_circle_outline_rounded),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  label: const Text('Пополнить'),
+                  selected: !_isWithdraw,
+                  onSelected: (_) => setState(() => _isWithdraw = false),
                 ),
-                ButtonSegment(
-                  value: true,
-                  label: Text('Скорректировать'),
-                  icon: Icon(Icons.remove_circle_outline_rounded),
+                ChoiceChip(
+                  label: const Text('Снять'),
+                  selected: _isWithdraw,
+                  onSelected: (_) => setState(() => _isWithdraw = true),
                 ),
               ],
-              selected: {_isWithdraw},
-              onSelectionChanged: (sel) =>
-                  setState(() => _isWithdraw = sel.first),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -163,9 +162,8 @@ class _DepositSheetState extends State<_DepositSheet> {
                     controller: _amountCtrl,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    autofocus: true,
                     style: const TextStyle(
-                      fontSize: 22,
+                      fontSize: 20,
                       fontWeight: FontWeight.w800,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
@@ -178,45 +176,17 @@ class _DepositSheetState extends State<_DepositSheet> {
                     onChanged: (_) => setState(() => _error = null),
                   ),
                 ),
-                const SizedBox(width: 10),
-                DropdownButtonHideUnderline(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.cardTint,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: c.border),
-                    ),
-                    child: DropdownButton<AppCurrency>(
-                      value: _currency,
-                      items: AppCurrency.values
-                          .map(
-                            (cur) => DropdownMenuItem(
-                              value: cur,
-                              child: Text(
-                                '${cur.flag} ${cur.code}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) setState(() => _currency = val);
-                      },
-                    ),
-                  ),
+                const SizedBox(width: 8),
+                _CurrencyDropdown(
+                  value: _currency,
+                  onChanged: (v) => setState(() => _currency = v),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 for (final p in presets)
                   ActionChip(
@@ -225,33 +195,22 @@ class _DepositSheetState extends State<_DepositSheet> {
                   ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: _noteCtrl,
               decoration: InputDecoration(
-                labelText: 'Комментарий (необязательно)',
-                hintText: _isWithdraw
-                    ? 'Например, непредвиденный ремонт'
-                    : 'Например, премия или часть зарплаты',
+                labelText: 'Заметка (необязательно)',
+                hintText: _isWithdraw ? 'На что понадобилось' : 'Откуда деньги',
               ),
             ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
+            const SizedBox(height: 16),
+            FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: _isWithdraw ? c.primary : c.warmAccent,
-                foregroundColor: _isWithdraw
-                    ? Theme.of(context).colorScheme.onPrimary
-                    : c.onWarmAccent,
+                backgroundColor: _isWithdraw ? c.cardTint : c.primary,
+                foregroundColor: _isWithdraw ? c.textPrimary : c.onPrimary,
               ),
               onPressed: _submit,
-              icon: Icon(
-                _isWithdraw
-                    ? Icons.check_rounded
-                    : Icons.savings_rounded,
-              ),
-              label: Text(
-                _isWithdraw ? 'Обновить сумму' : 'Отложить в цель',
-              ),
+              child: Text(_isWithdraw ? 'Обновить сумму' : 'Отложить'),
             ),
           ],
         ),
@@ -260,7 +219,7 @@ class _DepositSheetState extends State<_DepositSheet> {
   }
 }
 
-/// Opens bottom sheet to add income with live auto-distribution preview.
+/// Add income with LIVE auto-distribution AND warning/closing of unpaid one-time expenses.
 Future<void> showIncomeSheet(
   BuildContext context, {
   required AppController controller,
@@ -272,7 +231,7 @@ Future<void> showIncomeSheet(
     showDragHandle: true,
     backgroundColor: context.pocket.card,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) => _IncomeSheet(controller: controller),
   );
@@ -291,12 +250,14 @@ class _IncomeSheetState extends State<_IncomeSheet> {
   final _amountCtrl = TextEditingController();
   late AppCurrency _currency;
   bool _applySplit = true;
+  final Set<String> _selectedCloseIds = {};
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _currency = widget.controller.activeCurrency;
+    // Leave unpaid one-time expenses visible as a clear warning so user chooses explicitly.
   }
 
   @override
@@ -309,7 +270,7 @@ class _IncomeSheetState extends State<_IncomeSheet> {
   Future<void> _submit() async {
     final amount = AppFormatters.parseAmount(_amountCtrl.text);
     if (amount == null || amount <= 0) {
-      setState(() => _error = 'Введите сумму дохода');
+      setState(() => _error = 'Введи сумму дохода');
       return;
     }
 
@@ -318,6 +279,7 @@ class _IncomeSheetState extends State<_IncomeSheet> {
       amount: amount,
       currency: _currency,
       applyAutoSplit: _applySplit,
+      closeOneTimeExpenseIds: _selectedCloseIds.toList(),
     );
     if (mounted) Navigator.of(context).pop();
   }
@@ -326,44 +288,53 @@ class _IncomeSheetState extends State<_IncomeSheet> {
   Widget build(BuildContext context) {
     final c = context.pocket;
     final s = widget.controller.settings;
+    final unpaid = widget.controller.unpaidOneTimeExpenses;
     final parsed = AppFormatters.parseAmount(_amountCtrl.text) ?? 0;
+
+    double closedTotal = 0.0;
+    for (final exp in unpaid) {
+      if (_selectedCloseIds.contains(exp.id)) {
+        closedTotal += widget.controller.convertCurrency(
+          exp.amount,
+          from: exp.currency,
+          to: _currency,
+        );
+      }
+    }
+    final remainingAfterClose = (parsed - closedTotal).clamp(0.0, parsed);
+
     final split = FinanceCalculator.splitIncome(
-      amount: parsed,
+      amount: remainingAfterClose,
       mainGoalPct: s.splitMainGoalPct,
       emergencyPct: s.splitEmergencyPct,
       expensesPct: s.splitExpensesPct,
     );
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        4,
-        20,
-        MediaQuery.viewInsetsOf(context).bottom + 24,
-      ),
+      padding: EdgeInsets.fromLTRB(18, 2, 18, _sheetBottomPad(context)),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Добавить доход',
-              style: Theme.of(context).textTheme.headlineSmall,
+              'Новый доход',
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
-              'Сумма автоматически распределится по вашим правилам.',
-              style: Theme.of(context).textTheme.bodyMedium,
+              'Часть сразу пойдёт в «Траты», часть — в цель и заначку.',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             TextField(
               controller: _titleCtrl,
               decoration: const InputDecoration(
-                labelText: 'Источник дохода',
-                hintText: 'Зарплата, фриланс, бонус...',
+                labelText: 'Откуда деньги',
+                hintText: 'Зарплата, подработка...',
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -373,12 +344,12 @@ class _IncomeSheetState extends State<_IncomeSheet> {
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     style: const TextStyle(
-                      fontSize: 22,
+                      fontSize: 20,
                       fontWeight: FontWeight.w800,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                     decoration: InputDecoration(
-                      labelText: 'Сумма на руки',
+                      labelText: 'Сколько получил на руки',
                       hintText: '100 000',
                       errorText: _error,
                       suffixText: _currency.symbol,
@@ -386,122 +357,169 @@ class _IncomeSheetState extends State<_IncomeSheet> {
                     onChanged: (_) => setState(() => _error = null),
                   ),
                 ),
-                const SizedBox(width: 10),
-                DropdownButtonHideUnderline(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.cardTint,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: c.border),
-                    ),
-                    child: DropdownButton<AppCurrency>(
-                      value: _currency,
-                      items: AppCurrency.values
-                          .map(
-                            (cur) => DropdownMenuItem(
-                              value: cur,
-                              child: Text(
-                                '${cur.flag} ${cur.code}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) setState(() => _currency = val);
-                      },
-                    ),
-                  ),
+                const SizedBox(width: 8),
+                _CurrencyDropdown(
+                  value: _currency,
+                  onChanged: (v) => setState(() => _currency = v),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+
+            // Warning prompt for unpaid one-time expenses!
+            if (unpaid.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: c.warmContainer,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 18,
+                            color: c.warmAccent,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Есть незакрытые разовые траты (${unpaid.length})',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Отметь галочкой — часть дохода сразу закроет их.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 6),
+                      for (final exp in unpaid) ...[
+                        Builder(
+                          builder: (_) {
+                            final expAmt = widget.controller.convertCurrency(
+                              exp.amount,
+                              from: exp.currency,
+                              to: _currency,
+                            );
+                            final checked = _selectedCloseIds.contains(exp.id);
+                            return CheckboxListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              value: checked,
+                              onChanged: (val) {
+                                setState(() {
+                                  if (val == true) {
+                                    _selectedCloseIds.add(exp.id);
+                                  } else {
+                                    _selectedCloseIds.remove(exp.id);
+                                  }
+                                });
+                              },
+                              title: Text(
+                                exp.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              secondary: Text(
+                                AppFormatters.money(expAmt, _currency),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _applySplit,
               onChanged: (val) => setState(() => _applySplit = val),
               title: const Text(
-                'Автораспределение по целям',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                'Разделить остаток автоматически',
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
               ),
               subtitle: Text(
-                '${s.splitMainGoalPct}% цель • ${s.splitEmergencyPct}% резерв • ${s.splitExpensesPct}% расходы',
+                '${s.splitMainGoalPct}% мечта · ${s.splitEmergencyPct}% заначка · ${s.splitExpensesPct}% на жизнь',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-            if (_applySplit) ...[
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  height: 12,
-                  child: Row(
-                    children: [
-                      if (split.mainGoalPct > 0)
-                        Expanded(
-                          flex: split.mainGoalPct,
-                          child: Container(color: c.primary),
-                        ),
-                      if (split.emergencyPct > 0)
-                        Expanded(
-                          flex: split.emergencyPct,
-                          child: Container(color: c.teal),
-                        ),
-                      if (split.expensesPct > 0)
-                        Expanded(
-                          flex: split.expensesPct,
-                          child: Container(color: c.success),
-                        ),
-                    ],
-                  ),
-                ),
+
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: c.cardTint,
+                borderRadius: BorderRadius.circular(14),
               ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: c.cardTint,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: c.border),
-                ),
-                child: Column(
-                  children: [
-                    _SplitPreviewRow(
-                      color: c.primary,
-                      label:
-                          'Основная цель (${widget.controller.primaryGoal?.title ?? '—'}) • ${split.mainGoalPct}%',
-                      value: AppFormatters.money(split.mainGoalAmount, _currency),
+              child: Column(
+                children: [
+                  if (closedTotal > 0) ...[
+                    _SplitLine(
+                      label: 'Закроет разовые траты',
+                      value: '−${AppFormatters.money(closedTotal, _currency)}',
+                      color: c.warmAccent,
                     ),
-                    const SizedBox(height: 8),
-                    _SplitPreviewRow(
-                      color: c.teal,
-                      label: 'Резервный фонд • ${split.emergencyPct}%',
+                    Divider(height: 12, color: c.border),
+                  ],
+                  if (_applySplit) ...[
+                    _SplitLine(
+                      label: 'В мечту (${split.mainGoalPct}%)',
+                      value: AppFormatters.money(split.mainGoalAmount, _currency),
+                      color: c.primary,
+                    ),
+                    const SizedBox(height: 5),
+                    _SplitLine(
+                      label: 'В заначку (${split.emergencyPct}%)',
                       value:
                           AppFormatters.money(split.emergencyAmount, _currency),
+                      color: c.teal,
                     ),
-                    const SizedBox(height: 8),
-                    _SplitPreviewRow(
-                      color: c.success,
-                      label: 'Текущие расходы • ${split.expensesPct}%',
+                    const SizedBox(height: 5),
+                    _SplitLine(
+                      label: 'В «Траты» на жизнь (${split.expensesPct}%)',
                       value:
                           AppFormatters.money(split.expensesAmount, _currency),
+                      color: c.success,
                     ),
-                  ],
-                ),
+                  ] else
+                    _SplitLine(
+                      label: 'В «Траты» на жизнь',
+                      value: AppFormatters.money(remainingAfterClose, _currency),
+                      color: c.success,
+                    ),
+                ],
               ),
-            ],
-            const SizedBox(height: 20),
-            FilledButton.icon(
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
               onPressed: _submit,
-              icon: const Icon(Icons.auto_awesome_rounded),
-              label: Text(
-                _applySplit ? 'Зачислить и распределить' : 'Сохранить доход',
+              child: Text(
+                _selectedCloseIds.isNotEmpty
+                    ? 'Записать и закрыть (${_selectedCloseIds.length})'
+                    : 'Записать доход',
               ),
             ),
           ],
@@ -511,38 +529,41 @@ class _IncomeSheetState extends State<_IncomeSheet> {
   }
 }
 
-class _SplitPreviewRow extends StatelessWidget {
-  const _SplitPreviewRow({
-    required this.color,
+class _SplitLine extends StatelessWidget {
+  const _SplitLine({
     required this.label,
     required this.value,
+    required this.color,
   });
 
-  final Color color;
   final String label;
   final String value;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         Container(
-          width: 10,
-          height: 10,
+          width: 8,
+          height: 8,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
+        const SizedBox(width: 8),
         Text(
           value,
           style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
             fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
@@ -551,7 +572,7 @@ class _SplitPreviewRow extends StatelessWidget {
   }
 }
 
-/// Opens bottom sheet to create or edit a regular or one-time expense.
+/// Add or edit a monthly or one-time expense.
 Future<void> showExpenseEditorSheet(
   BuildContext context, {
   required AppController controller,
@@ -565,7 +586,7 @@ Future<void> showExpenseEditorSheet(
     showDragHandle: true,
     backgroundColor: context.pocket.card,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) => _ExpenseEditorSheet(
       controller: controller,
@@ -593,10 +614,10 @@ class _ExpenseEditorSheet extends StatefulWidget {
 class _ExpenseEditorSheetState extends State<_ExpenseEditorSheet> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _amountCtrl;
-  late final TextEditingController _noteCtrl;
   late AppCurrency _currency;
   late ExpenseCategory _category;
   late bool _isRecurring;
+  late bool _isPaid;
   late DateTime _date;
   String? _error;
 
@@ -612,10 +633,10 @@ class _ExpenseEditorSheetState extends State<_ExpenseEditorSheet> {
               ? e.amount.round().toString()
               : e.amount.toString(),
     );
-    _noteCtrl = TextEditingController(text: e?.note ?? '');
     _currency = e?.currency ?? widget.controller.activeCurrency;
     _category = e?.category ?? ExpenseCategory.food;
     _isRecurring = e?.isRecurring ?? widget.defaultRecurring;
+    _isPaid = e?.isPaid ?? false;
     _date = e?.date ?? DateTime.now();
   }
 
@@ -623,7 +644,6 @@ class _ExpenseEditorSheetState extends State<_ExpenseEditorSheet> {
   void dispose() {
     _titleCtrl.dispose();
     _amountCtrl.dispose();
-    _noteCtrl.dispose();
     super.dispose();
   }
 
@@ -631,11 +651,11 @@ class _ExpenseEditorSheetState extends State<_ExpenseEditorSheet> {
     final title = _titleCtrl.text.trim();
     final amount = AppFormatters.parseAmount(_amountCtrl.text);
     if (title.isEmpty) {
-      setState(() => _error = 'Укажите название расхода');
+      setState(() => _error = 'Напиши название траты');
       return;
     }
     if (amount == null || amount <= 0) {
-      setState(() => _error = 'Введите сумму больше нуля');
+      setState(() => _error = 'Введи сумму больше нуля');
       return;
     }
 
@@ -647,7 +667,10 @@ class _ExpenseEditorSheetState extends State<_ExpenseEditorSheet> {
       category: _category,
       isRecurring: _isRecurring,
       date: _date,
-      note: _noteCtrl.text.trim(),
+      isPaid: _isRecurring ? false : _isPaid,
+      paidDate: !_isRecurring && _isPaid
+          ? (widget.existing?.paidDate ?? DateTime.now())
+          : null,
     );
     await widget.controller.saveExpense(item);
     if (mounted) Navigator.of(context).pop();
@@ -659,12 +682,7 @@ class _ExpenseEditorSheetState extends State<_ExpenseEditorSheet> {
     final isEditing = widget.existing != null;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        4,
-        20,
-        MediaQuery.viewInsetsOf(context).bottom + 24,
-      ),
+      padding: EdgeInsets.fromLTRB(18, 2, 18, _sheetBottomPad(context)),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -674,13 +692,13 @@ class _ExpenseEditorSheetState extends State<_ExpenseEditorSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    isEditing ? 'Изменить расход' : 'Новый расход',
-                    style: Theme.of(context).textTheme.headlineSmall,
+                    isEditing ? 'Изменить трату' : 'Новая трата',
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
                 if (isEditing)
                   IconButton(
-                    tooltip: 'Удалить расход',
+                    tooltip: 'Удалить',
                     onPressed: () async {
                       await widget.controller.deleteExpense(widget.existing!.id);
                       if (context.mounted) Navigator.of(context).pop();
@@ -689,34 +707,38 @@ class _ExpenseEditorSheetState extends State<_ExpenseEditorSheet> {
                   ),
               ],
             ),
+            Text(
+              _isRecurring
+                  ? 'Повторяется каждый месяц — входит в план на жизнь.'
+                  : 'Покупка один раз — можно закрыть из дохода.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             const SizedBox(height: 12),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(
-                  value: true,
-                  label: Text('Регулярный / мес.'),
-                  icon: Icon(Icons.repeat_rounded),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  label: const Text('Каждый месяц'),
+                  selected: _isRecurring,
+                  onSelected: (_) => setState(() => _isRecurring = true),
                 ),
-                ButtonSegment(
-                  value: false,
-                  label: Text('Разовая трата'),
-                  icon: Icon(Icons.event_note_rounded),
+                ChoiceChip(
+                  label: const Text('Один раз'),
+                  selected: !_isRecurring,
+                  onSelected: (_) => setState(() => _isRecurring = false),
                 ),
               ],
-              selected: {_isRecurring},
-              onSelectionChanged: (sel) =>
-                  setState(() => _isRecurring = sel.first),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: _titleCtrl,
               decoration: const InputDecoration(
-                labelText: 'Название',
-                hintText: 'Например, аренда, коммуналка, на посиделки',
+                labelText: 'На что',
+                hintText: 'Аренда, еда, подарок...',
               ),
               onChanged: (_) => setState(() => _error = null),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -738,89 +760,84 @@ class _ExpenseEditorSheetState extends State<_ExpenseEditorSheet> {
                     onChanged: (_) => setState(() => _error = null),
                   ),
                 ),
-                const SizedBox(width: 10),
-                DropdownButtonHideUnderline(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.cardTint,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: c.border),
-                    ),
-                    child: DropdownButton<AppCurrency>(
-                      value: _currency,
-                      items: AppCurrency.values
-                          .map(
-                            (cur) => DropdownMenuItem(
-                              value: cur,
-                              child: Text(
-                                '${cur.flag} ${cur.code}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) setState(() => _currency = val);
-                      },
-                    ),
-                  ),
+                const SizedBox(width: 8),
+                _CurrencyDropdown(
+                  value: _currency,
+                  onChanged: (v) => setState(() => _currency = v),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            Text(
-              'Категория',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 for (final cat in ExpenseCategory.values)
                   ChoiceChip(
-                    avatar: Icon(cat.icon, size: 18),
+                    avatar: Icon(cat.icon, size: 16),
                     label: Text(cat.label),
                     selected: _category == cat,
                     onSelected: (_) => setState(() => _category = cat),
                   ),
               ],
             ),
-            const SizedBox(height: 14),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: _date,
-                  firstDate: DateTime(2020),
-                  lastDate: DateTime(2035),
-                  locale: const Locale('ru', 'RU'),
-                );
-                if (picked != null) setState(() => _date = picked);
-              },
-              icon: const Icon(Icons.calendar_today_rounded, size: 18),
-              label: Text('Дата: ${AppFormatters.date(_date)}'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _noteCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Заметка (необязательно)',
+            if (!_isRecurring) ...[
+              const SizedBox(height: 6),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _isPaid,
+                onChanged: (val) => setState(() => _isPaid = val),
+                title: const Text(
+                  'Уже оплачена (закрыта)',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.icon(
+            ],
+            const SizedBox(height: 14),
+            FilledButton(
               onPressed: _submit,
-              icon: const Icon(Icons.check_rounded),
-              label: Text(isEditing ? 'Сохранить изменения' : 'Добавить расход'),
+              child: Text(isEditing ? 'Сохранить' : 'Добавить'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CurrencyDropdown extends StatelessWidget {
+  const _CurrencyDropdown({required this.value, required this.onChanged});
+  final AppCurrency value;
+  final ValueChanged<AppCurrency> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonHideUnderline(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        decoration: BoxDecoration(
+          color: context.pocket.cardTint,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: DropdownButton<AppCurrency>(
+          value: value,
+          items: AppCurrency.values
+              .map(
+                (cur) => DropdownMenuItem(
+                  value: cur,
+                  child: Text(
+                    cur.code,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+          onChanged: (val) {
+            if (val != null) onChanged(val);
+          },
         ),
       ),
     );

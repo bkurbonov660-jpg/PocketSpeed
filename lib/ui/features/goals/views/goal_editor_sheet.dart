@@ -160,10 +160,12 @@ class _SimpleGoalSheetState extends State<_SimpleGoalSheet> {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        22,
-        4,
-        22,
-        MediaQuery.viewInsetsOf(context).bottom + 24,
+        18,
+        2,
+        18,
+        MediaQuery.viewInsetsOf(context).bottom +
+            MediaQuery.viewPaddingOf(context).bottom +
+            20,
       ),
       child: SingleChildScrollView(
         child: Column(

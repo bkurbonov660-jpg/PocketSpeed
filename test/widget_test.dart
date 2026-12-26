@@ -12,7 +12,6 @@ import 'package:pocketspeed/domain/models/finance_transaction.dart';
 import 'package:pocketspeed/domain/models/financial_goal.dart';
 import 'package:pocketspeed/main.dart';
 import 'package:pocketspeed/ui/core/app_controller.dart';
-import 'package:pocketspeed/ui/core/widgets/currency_picker_button.dart';
 
 class _InMemoryRepository extends FinanceRepository {
   _InMemoryRepository({required bool empty})
@@ -27,58 +26,47 @@ class _InMemoryRepository extends FinanceRepository {
       _transactions = [];
       return;
     }
-    final now = DateTime(2026, 12, 26);
+    final now = DateTime.now();
     _goals = [
       FinancialGoal(
-        id: 'goal_apartment',
-        title: 'На квартиру',
-        targetAmount: 2000000,
-        savedAmount: 420000,
+        id: 'goal_phone',
+        title: 'Новый телефон',
+        targetAmount: 100000,
+        savedAmount: 20000,
         currency: AppCurrency.rub,
-        deadline: DateTime(2027, 12, 26),
+        deadline: DateTime(now.year + 1, now.month, now.day),
         createdAt: now,
         isPrimary: true,
-        iconKey: GoalIconKey.apartment,
-      ),
-      FinancialGoal(
-        id: 'goal_emergency',
-        title: 'Заначка',
-        targetAmount: 504000,
-        savedAmount: 95000,
-        currency: AppCurrency.rub,
-        deadline: DateTime(2027, 12, 26),
-        createdAt: now,
-        isEmergencyFund: true,
-        iconKey: GoalIconKey.shield,
+        iconKey: GoalIconKey.laptop,
       ),
     ];
     _expenses = [
       ExpenseItem(
         id: 'exp_rent',
-        title: 'Аренда',
-        amount: 38000,
+        title: 'Аренда и еда',
+        amount: 30000,
         currency: AppCurrency.rub,
         category: ExpenseCategory.housing,
         isRecurring: true,
         date: now,
       ),
-    ];
-    _transactions = [
-      FinanceTransaction(
-        id: 'tx_1',
-        type: TransactionType.income,
-        title: 'Аванс',
-        amount: 120000,
+      ExpenseItem(
+        id: 'exp_gift',
+        title: 'Подарок другу',
+        amount: 5000,
         currency: AppCurrency.rub,
+        category: ExpenseCategory.family,
+        isRecurring: false,
         date: now,
       ),
     ];
+    _transactions = [];
   }
 
   late List<FinancialGoal> _goals;
   late List<ExpenseItem> _expenses;
   late List<FinanceTransaction> _transactions;
-  AppSettings _settings = const AppSettings(streakCount: 5);
+  AppSettings _settings = const AppSettings();
 
   @override
   Future<List<FinancialGoal>> loadGoals() async => List.of(_goals);
@@ -126,10 +114,11 @@ void main() {
     await initializeDateFormatting('ru_RU');
   });
 
-  testWidgets('Empty state shows honest 3-step welcome with zero phantom numbers',
+  testWidgets('Empty state has zero demo button and zero phantom numbers',
       (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.6;
+    // Compact 360x740 Android viewport
+    tester.view.physicalSize = const Size(1080, 2220);
+    tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
     final controller =
@@ -140,14 +129,16 @@ void main() {
 
     expect(find.text('Посчитаем,\nсколько копить'), findsOneWidget);
     expect(find.text('Поставить первую цель'), findsOneWidget);
+    expect(find.textContaining('Посмотреть на примере'), findsNothing);
     expect(find.textContaining('12 500'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Finora v3 Obsidian/Cream active UI renders all 4 dock tabs with zero overflow',
+  testWidgets('Income closes unpaid one-time expense, fills monthly pool, and renders legal docs on 360dp',
       (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.6;
+    // Compact 360x740 Android viewport
+    tester.view.physicalSize = const Size(1080, 2220);
+    tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
     final controller =
@@ -156,43 +147,60 @@ void main() {
     await tester.pumpWidget(PocketSpeedApp(controller: controller));
     await tester.pumpAndSettle();
 
-    // Active Plan tab.
-    expect(find.text('Finora'), findsOneWidget);
-    expect(find.text('Нужно зарабатывать в день'), findsOneWidget);
-    expect(find.text('Отложить в цель'), findsOneWidget);
-
-    // Switch currency via CurrencyPickerButton to TJS.
-    await tester.tap(find.byType(CurrencyPickerButton).first);
+    // Open Income sheet -> warning for unpaid one-time expense must show!
+    await tester.tap(find.text('Доход'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('TJS ·'));
-    await tester.pumpAndSettle();
-    expect(controller.activeCurrency, AppCurrency.tjs);
+    expect(find.textContaining('Есть незакрытые разовые траты'), findsOneWidget);
+    expect(find.text('Подарок другу'), findsOneWidget);
 
-    // Floating dock tabs: Цели, Траты, Ещё.
-    await tester.tap(find.text('Цели'));
+    // Close the sheet cleanly and run auto-split + closing via controller.
+    Navigator.of(tester.element(find.text('Новый доход'))).pop();
     await tester.pumpAndSettle();
-    expect(find.text('Заначка'), findsOneWidget);
 
+    await controller.addIncomeWithAutoSplit(
+      title: 'Зарплата',
+      amount: 105000,
+      currency: AppCurrency.rub,
+      applyAutoSplit: true,
+      closeOneTimeExpenseIds: ['exp_gift'],
+    );
+    await tester.pumpAndSettle();
+
+    // Verify 105 000 - 5 000 = 100 000 split -> 30 000 went to living expenses pool!
+    expect(controller.expensesAllocatedThisMonth, closeTo(30000, 0.1));
+    expect(controller.unpaidOneTimeExpenses, isEmpty);
+
+    // Open Траты tab and check the live pool card & closed badge.
     await tester.tap(find.text('Траты'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Самозанятый 6%'));
-    await tester.pumpAndSettle();
-    expect(controller.settings.effectiveTaxRate, closeTo(0.06, 0.0001));
+    expect(find.text('На расходы в этом месяце'), findsOneWidget);
+    expect(find.textContaining('30\u00A0000'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('✓ Закрыта'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('✓ Закрыта'), findsOneWidget);
 
+    // Open Ещё tab -> no demo button, legal docs open cleanly.
     await tester.tap(find.text('Ещё'));
     await tester.pumpAndSettle();
-    expect(find.text('Как пользоваться'), findsOneWidget);
-    expect(find.text('Частые вопросы (FAQ)'), findsOneWidget);
+    expect(find.text('Показать пример'), findsNothing);
 
-    await tester.tap(find.text('Как пользоваться'));
+    await tester.scrollUntilVisible(
+      find.text('Политика конфиденциальности'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Политика конфиденциальности'));
     await tester.pumpAndSettle();
-    expect(find.text('Поставьте главную цель'), findsOneWidget);
+    expect(find.text('1. Общие положения'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Частые вопросы (FAQ)'));
+    await tester.tap(find.text('Пользовательское соглашение'));
     await tester.pumpAndSettle();
-    expect(find.text('Поиск по вопросам…'), findsOneWidget);
+    expect(find.text('1. Принятие условий'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 

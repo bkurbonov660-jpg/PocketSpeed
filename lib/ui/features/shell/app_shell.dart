@@ -7,7 +7,8 @@ import '../goals/views/goals_screen.dart';
 import '../home/views/home_screen.dart';
 import '../settings/views/settings_screen.dart';
 
-/// Root 4-tab shell with a distinctive detached floating pill navigation dock.
+/// Root 4-tab shell with a compact floating pill dock on a solid canvas apron
+/// so scrolling content is NEVER hidden or clipped behind the bottom navigation bar.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.controller});
 
@@ -59,11 +60,11 @@ class _AppShellState extends State<AppShell> {
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: c.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Отлично!'),
         content: Text(
           message,
-          style: TextStyle(fontSize: 15.5, color: c.textPrimary),
+          style: TextStyle(fontSize: 15, color: c.textPrimary),
         ),
         actions: [
           FilledButton(
@@ -105,65 +106,63 @@ class _AppShellState extends State<AppShell> {
         final c = context.pocket;
         final isLight = Theme.of(context).brightness == Brightness.light;
         final dockActive = isLight ? const Color(0xFF39E5A5) : c.primary;
-        final dockInactive = Colors.white.withValues(alpha: 0.62);
+        final dockInactive = Colors.white.withValues(alpha: 0.65);
 
         return Scaffold(
-          extendBody: true,
+          // Keep extendBody false so the bottom edge of every list & text is 100% readable!
+          extendBody: false,
           body: IndexedStack(index: _index, children: pages),
-          bottomNavigationBar: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-              child: Container(
-                height: 62,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                decoration: BoxDecoration(
-                  color: c.dockBg,
-                  borderRadius: BorderRadius.circular(32),
-                  border: Border.all(color: c.dockBorder, width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isLight ? 0.16 : 0.45),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    _DockItem(
-                      icon: Icons.bolt_rounded,
-                      label: 'План',
-                      selected: _index == 0,
-                      activeColor: dockActive,
-                      inactiveColor: dockInactive,
-                      onTap: () => _navigateTab(0),
-                    ),
-                    _DockItem(
-                      icon: Icons.flag_rounded,
-                      label: 'Цели',
-                      selected: _index == 1,
-                      activeColor: dockActive,
-                      inactiveColor: dockInactive,
-                      onTap: () => _navigateTab(1),
-                    ),
-                    _DockItem(
-                      icon: Icons.receipt_long_rounded,
-                      label: 'Траты',
-                      selected: _index == 2,
-                      activeColor: dockActive,
-                      inactiveColor: dockInactive,
-                      onTap: () => _navigateTab(2),
-                    ),
-                    _DockItem(
-                      icon: Icons.tune_rounded,
-                      label: 'Ещё',
-                      selected: _index == 3,
-                      activeColor: dockActive,
-                      inactiveColor: dockInactive,
-                      onTap: () => _navigateTab(3),
-                    ),
-                  ],
+          bottomNavigationBar: ColoredBox(
+            color: c.canvas,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                child: Container(
+                  height: 58,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: c.dockBg,
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: c.dockBorder, width: 1),
+                  ),
+                  child: Row(
+                    children: [
+                      _DockItem(
+                        icon: Icons.bolt_rounded,
+                        label: 'План',
+                        selected: _index == 0,
+                        activeColor: dockActive,
+                        inactiveColor: dockInactive,
+                        onTap: () => _navigateTab(0),
+                      ),
+                      _DockItem(
+                        icon: Icons.flag_rounded,
+                        label: 'Цели',
+                        selected: _index == 1,
+                        activeColor: dockActive,
+                        inactiveColor: dockInactive,
+                        onTap: () => _navigateTab(1),
+                      ),
+                      _DockItem(
+                        icon: Icons.receipt_long_rounded,
+                        label: 'Траты',
+                        selected: _index == 2,
+                        activeColor: dockActive,
+                        inactiveColor: dockInactive,
+                        onTap: () => _navigateTab(2),
+                      ),
+                      _DockItem(
+                        icon: Icons.tune_rounded,
+                        label: 'Ещё',
+                        selected: _index == 3,
+                        activeColor: dockActive,
+                        inactiveColor: dockInactive,
+                        onTap: () => _navigateTab(3),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -198,9 +197,9 @@ class _DockItem extends StatelessWidget {
         color: selected
             ? activeColor.withValues(alpha: 0.16)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(24),
         child: InkWell(
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(24),
           onTap: onTap,
           child: SizedBox(
             height: double.infinity,
@@ -209,16 +208,15 @@ class _DockItem extends StatelessWidget {
               children: [
                 Icon(
                   icon,
-                  size: 21,
+                  size: 20,
                   color: selected ? activeColor : inactiveColor,
                 ),
-                const SizedBox(height: 1),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 11,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     color: selected ? activeColor : inactiveColor,
                   ),
