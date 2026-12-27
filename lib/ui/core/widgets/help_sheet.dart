@@ -20,7 +20,7 @@ enum HelpTopic {
     formula: 'Рекомендуемый размер = 3–6 × регулярные расходы/мес.',
     example:
         'При расходах 50 000 ₽/мес. подушка на 6 месяцев — это 300 000 ₽. Если копить её 12 месяцев, достаточно ~25 000 ₽/мес.',
-    tip: 'Отключайте переключатель «Учитывать в плане», если подушка уже собрана или пока хотите видеть доход только под цели.',
+    tip: 'Нажмите «Сумма» в карточке заначки, чтобы задать любую свою сумму или переключиться на авторасчёт от расходов.',
   ),
   taxRegime(
     title: 'Какой налоговый режим выбрать',
@@ -106,76 +106,102 @@ class InfoHelpButton extends StatelessWidget {
 Future<void> showHelpTopicSheet(BuildContext context, HelpTopic topic) {
   return showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
     backgroundColor: context.pocket.card,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (ctx) {
       final c = ctx.pocket;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.info_outline_rounded, color: c.primary, size: 22),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    topic.title,
-                    style: Theme.of(ctx).textTheme.titleLarge,
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.info_outline_rounded, color: c.teal, size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          topic.title,
+                          style: Theme.of(ctx).textTheme.titleLarge,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              topic.summary,
-              style: Theme.of(ctx).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: c.cardTint,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: c.border),
+                  const SizedBox(height: 12),
+                  Text(
+                    topic.summary,
+                    style: Theme.of(ctx).textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: c.cardTint,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Text(
+                      topic.formula,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Пример: ${topic.example}',
+                    style: Theme.of(ctx).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.goldContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'Совет: ${topic.tip}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: c.gold,
+                        height: 1.38,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              child: Text(
-                topic.formula,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: c.primary,
-                ),
-              ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'Пример: ${topic.example}',
-              style: Theme.of(ctx).textTheme.bodyMedium,
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              10,
+              20,
+              sheetBottomPadding(ctx, min: 20),
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Совет: ${topic.tip}',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w500,
-                color: c.teal,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 18),
-            FilledButton(
+            child: FilledButton(
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Понятно'),
             ),
-          ],
-        ),
+          ),
+        ],
       );
     },
   );
@@ -189,16 +215,17 @@ Future<void> showQuickOverviewSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
     backgroundColor: context.pocket.card,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (ctx) {
       final c = ctx.pocket;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 4, 20, sheetBottomPadding(ctx, min: 24)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -215,7 +242,7 @@ Future<void> showQuickOverviewSheet(
             const SizedBox(height: 14),
             Material(
               color: c.cardTint,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
@@ -231,7 +258,7 @@ Future<void> showQuickOverviewSheet(
                   ),
                   Divider(height: 1, indent: 56, color: c.border),
                   ListTile(
-                    leading: Icon(Icons.quiz_outlined, color: c.primary),
+                    leading: Icon(Icons.quiz_outlined, color: c.teal),
                     title: const Text('Частые вопросы (FAQ)'),
                     subtitle: const Text('Ответы о формулах, налогах и валютах'),
                     trailing: const Icon(Icons.chevron_right_rounded),
@@ -243,7 +270,7 @@ Future<void> showQuickOverviewSheet(
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 6,
@@ -256,7 +283,7 @@ Future<void> showQuickOverviewSheet(
                   },
                 ),
                 ActionChip(
-                  label: const Text('Резервный фонд ?'),
+                  label: const Text('Заначка ?'),
                   onPressed: () {
                     Navigator.of(ctx).pop();
                     showHelpTopicSheet(context, HelpTopic.emergencyFund);

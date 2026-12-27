@@ -8,18 +8,13 @@ import '../../../core/app_controller.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/formatters.dart';
 
-double _sheetBottomPad(BuildContext context) {
-  return MediaQuery.viewInsetsOf(context).bottom +
-      MediaQuery.viewPaddingOf(context).bottom +
-      20;
-}
-
 /// Top up (or gently withdraw from) a goal or Заначка.
 Future<void> showDepositSheet(
   BuildContext context, {
   required AppController controller,
   required FinancialGoal goal,
   bool initialWithdraw = false,
+  double? prefillAmount,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -34,6 +29,7 @@ Future<void> showDepositSheet(
       controller: controller,
       goal: goal,
       initialWithdraw: initialWithdraw,
+      prefillAmount: prefillAmount,
     ),
   );
 }
@@ -43,11 +39,13 @@ class _DepositSheet extends StatefulWidget {
     required this.controller,
     required this.goal,
     required this.initialWithdraw,
+    this.prefillAmount,
   });
 
   final AppController controller;
   final FinancialGoal goal;
   final bool initialWithdraw;
+  final double? prefillAmount;
 
   @override
   State<_DepositSheet> createState() => _DepositSheetState();
@@ -65,6 +63,12 @@ class _DepositSheetState extends State<_DepositSheet> {
     super.initState();
     _currency = widget.controller.activeCurrency;
     _isWithdraw = widget.initialWithdraw;
+    final prefill = widget.prefillAmount;
+    if (prefill != null && prefill > 0) {
+      _amountCtrl.text = prefill >= 10
+          ? prefill.round().toString()
+          : prefill.toStringAsFixed(2);
+    }
   }
 
   @override
@@ -122,7 +126,7 @@ class _DepositSheetState extends State<_DepositSheet> {
     );
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(18, 2, 18, _sheetBottomPad(context)),
+      padding: EdgeInsets.fromLTRB(18, 2, 18, sheetBottomPadding(context)),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -311,7 +315,7 @@ class _IncomeSheetState extends State<_IncomeSheet> {
     );
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(18, 2, 18, _sheetBottomPad(context)),
+      padding: EdgeInsets.fromLTRB(18, 2, 18, sheetBottomPadding(context)),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -682,7 +686,7 @@ class _ExpenseEditorSheetState extends State<_ExpenseEditorSheet> {
     final isEditing = widget.existing != null;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(18, 2, 18, _sheetBottomPad(context)),
+      padding: EdgeInsets.fromLTRB(18, 2, 18, sheetBottomPadding(context)),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -166,7 +166,7 @@ class CurrencyPickerButton extends StatelessWidget {
                 },
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: sheetBottomPadding(sheetCtx, min: 16)),
           ],
         );
       },

@@ -246,19 +246,28 @@ class FinanceCalculator {
     }
 
     final hasActivePlan = regularGoals.isNotEmpty || recurringMonthly > 0;
+    final hasCustomEmergency =
+        emergencyGoal != null && settings.emergencyUseCustomTarget;
 
-    // Emergency fund calculation based on N months of recurring expenses.
-    final recommendedEmergency = !hasActivePlan
-        ? 0.0
-        : (recurringMonthly > 0
-            ? recurringMonthly * settings.emergencyMonthsTarget
-            : (emergencyGoal != null
-                ? rates.convert(
-                    emergencyGoal.targetAmount,
-                    from: emergencyGoal.currency,
-                    to: displayCurrency,
-                  )
-                : 0.0));
+    // Emergency fund calculation: either custom target chosen by the user,
+    // or auto N months of recurring expenses.
+    final recommendedEmergency = emergencyGoal == null
+        ? (!hasActivePlan ? 0.0 : recurringMonthly * settings.emergencyMonthsTarget)
+        : (hasCustomEmergency
+            ? rates.convert(
+                emergencyGoal.targetAmount,
+                from: emergencyGoal.currency,
+                to: displayCurrency,
+              )
+            : (!hasActivePlan
+                ? 0.0
+                : (recurringMonthly > 0
+                    ? recurringMonthly * settings.emergencyMonthsTarget
+                    : rates.convert(
+                        emergencyGoal.targetAmount,
+                        from: emergencyGoal.currency,
+                        to: displayCurrency,
+                      ))));
 
     final emergencySaved = emergencyGoal != null
         ? rates.convert(
@@ -271,7 +280,9 @@ class FinanceCalculator {
     final emergencyRemaining = math.max(0.0, recommendedEmergency - emergencySaved);
     final emergencyMonths = math.max(1, settings.emergencyPlanMonths);
     final emergencySuggestedMonthly =
-        (hasActivePlan && emergencyGoal != null && emergencyRemaining > 0)
+        ((hasActivePlan || hasCustomEmergency) &&
+                emergencyGoal != null &&
+                emergencyRemaining > 0)
             ? emergencyRemaining / emergencyMonths
             : 0.0;
     final emergencyIncludedMonthly =

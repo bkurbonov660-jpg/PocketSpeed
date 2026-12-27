@@ -308,6 +308,8 @@ class LocalDatabaseService {
       emergencyPlanMonths:
           int.tryParse(map['emergency_plan_months'] ?? '') ?? 12,
       includeEmergencyInPlan: (map['include_emergency_in_plan'] ?? '1') == '1',
+      emergencyUseCustomTarget:
+          (map['emergency_use_custom_target'] ?? '0') == '1',
       splitMainGoalPct: int.tryParse(map['split_main_pct'] ?? '') ?? 50,
       splitEmergencyPct: int.tryParse(map['split_emergency_pct'] ?? '') ?? 20,
       splitExpensesPct: int.tryParse(map['split_expenses_pct'] ?? '') ?? 30,
@@ -336,6 +338,8 @@ class LocalDatabaseService {
       'emergency_months_target': settings.emergencyMonthsTarget.toString(),
       'emergency_plan_months': settings.emergencyPlanMonths.toString(),
       'include_emergency_in_plan': settings.includeEmergencyInPlan ? '1' : '0',
+      'emergency_use_custom_target':
+          settings.emergencyUseCustomTarget ? '1' : '0',
       'split_main_pct': settings.splitMainGoalPct.toString(),
       'split_emergency_pct': settings.splitEmergencyPct.toString(),
       'split_expenses_pct': settings.splitExpensesPct.toString(),

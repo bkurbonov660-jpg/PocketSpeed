@@ -12,6 +12,7 @@ class AppSettings {
     this.emergencyMonthsTarget = 6,
     this.emergencyPlanMonths = 12,
     this.includeEmergencyInPlan = true,
+    this.emergencyUseCustomTarget = false,
     this.splitMainGoalPct = 50,
     this.splitEmergencyPct = 20,
     this.splitExpensesPct = 30,
@@ -30,6 +31,7 @@ class AppSettings {
   final int emergencyMonthsTarget;
   final int emergencyPlanMonths;
   final bool includeEmergencyInPlan;
+  final bool emergencyUseCustomTarget;
   final int splitMainGoalPct;
   final int splitEmergencyPct;
   final int splitExpensesPct;
@@ -52,6 +54,7 @@ class AppSettings {
     int? emergencyMonthsTarget,
     int? emergencyPlanMonths,
     bool? includeEmergencyInPlan,
+    bool? emergencyUseCustomTarget,
     int? splitMainGoalPct,
     int? splitEmergencyPct,
     int? splitExpensesPct,
@@ -72,6 +75,8 @@ class AppSettings {
       emergencyPlanMonths: emergencyPlanMonths ?? this.emergencyPlanMonths,
       includeEmergencyInPlan:
           includeEmergencyInPlan ?? this.includeEmergencyInPlan,
+      emergencyUseCustomTarget:
+          emergencyUseCustomTarget ?? this.emergencyUseCustomTarget,
       splitMainGoalPct: splitMainGoalPct ?? this.splitMainGoalPct,
       splitEmergencyPct: splitEmergencyPct ?? this.splitEmergencyPct,
       splitExpensesPct: splitExpensesPct ?? this.splitExpensesPct,

@@ -86,12 +86,14 @@ void main() {
         primaryCurrency: AppCurrency.tjs,
         taxRegime: TaxRegime.npd6,
         splitMainGoalPct: 60,
+        emergencyUseCustomTarget: true,
       ),
     );
     final reloaded = await service.getSettings();
     expect(reloaded.primaryCurrency, AppCurrency.tjs);
     expect(reloaded.taxRegime, TaxRegime.npd6);
     expect(reloaded.splitMainGoalPct, 60);
+    expect(reloaded.emergencyUseCustomTarget, isTrue);
 
     await service.clearAllUserData();
     expect(await service.getExpenses(), isEmpty);

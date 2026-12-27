@@ -397,7 +397,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 14),
           Center(
             child: Text(
-              'Finora v4.0 · все данные только на телефоне',
+              'Finora v4.1 · все данные только на телефоне',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -409,6 +409,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _pickCurrency(BuildContext context, AppController controller) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
       backgroundColor: context.pocket.card,
@@ -437,7 +438,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Navigator.of(ctx).pop();
               },
             ),
-          SizedBox(height: MediaQuery.viewPaddingOf(ctx).bottom + 12),
+          SizedBox(height: sheetBottomPadding(ctx, min: 16)),
         ],
       ),
     );

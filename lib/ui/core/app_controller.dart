@@ -83,6 +83,27 @@ class AppController extends ChangeNotifier {
     return total;
   }
 
+  /// Total amount deposited today toward a given goal (in active display currency).
+  double savedTodayOnGoal(String goalId) {
+    final now = DateTime.now();
+    double total = 0.0;
+    for (final tx in _transactions) {
+      if (tx.goalId != goalId) continue;
+      if (tx.date.year != now.year ||
+          tx.date.month != now.month ||
+          tx.date.day != now.day) {
+        continue;
+      }
+      if (tx.type == TransactionType.goalDeposit ||
+          tx.type == TransactionType.emergencyDeposit) {
+        total += convertToActive(tx.amount, tx.currency);
+      } else if (tx.type == TransactionType.goalWithdrawal) {
+        total -= convertToActive(tx.amount, tx.currency);
+      }
+    }
+    return total < 0 ? 0.0 : total;
+  }
+
   List<FinanceTransaction> get transactions => _transactions;
   AppSettings get settings => _settings;
   ExchangeRateSnapshot get rates => _rates;
@@ -192,14 +213,88 @@ class AppController extends ChangeNotifier {
     int? targetMonths,
     int? planMonths,
     bool? includeInPlan,
+    bool? useCustomTarget,
   }) async {
     _settings = _settings.copyWith(
       emergencyMonthsTarget: targetMonths ?? _settings.emergencyMonthsTarget,
       emergencyPlanMonths: planMonths ?? _settings.emergencyPlanMonths,
       includeEmergencyInPlan: includeInPlan ?? _settings.includeEmergencyInPlan,
+      emergencyUseCustomTarget:
+          useCustomTarget ?? _settings.emergencyUseCustomTarget,
     );
     await _repository.saveSettings(_settings);
     await _syncEmergencyTargetIfNeeded();
+    notifyListeners();
+  }
+
+  /// Updates Заначка (подушка) with either a custom user-defined amount or auto 3–6 mo target.
+  Future<void> updateEmergencyGoal({
+    required bool useCustomTarget,
+    double? customTargetAmount,
+    required double savedAmount,
+    required AppCurrency currency,
+    required int targetMonths,
+    required int planMonths,
+    required bool includeInPlan,
+  }) async {
+    final existing = emergencyGoal;
+    final now = DateTime.now();
+
+    double recurringInTargetCurrency = 0.0;
+    for (final exp in recurringExpenses) {
+      recurringInTargetCurrency += _rates.convert(
+        exp.amount,
+        from: exp.currency,
+        to: currency,
+      );
+    }
+
+    final targetAmount = useCustomTarget
+        ? (customTargetAmount != null && customTargetAmount > 0
+            ? customTargetAmount
+            : (existing?.targetAmount ?? 100000))
+        : (recurringInTargetCurrency > 0
+            ? recurringInTargetCurrency * targetMonths
+            : (existing?.targetAmount ?? 100000));
+
+    final updated = FinancialGoal(
+      id: existing?.id ?? 'goal_emergency',
+      title: existing?.title ?? 'Заначка',
+      targetAmount: targetAmount,
+      savedAmount: savedAmount < 0 ? 0 : savedAmount,
+      currency: currency,
+      deadline: DateTime(now.year, now.month + planMonths.clamp(1, 120), now.day),
+      createdAt: existing?.createdAt ?? now,
+      isEmergencyFund: true,
+      iconKey: GoalIconKey.shield,
+      colorValue: 0xFFD99B00,
+      note: 'На чёрный день',
+    );
+
+    _settings = _settings.copyWith(
+      emergencyMonthsTarget: targetMonths,
+      emergencyPlanMonths: planMonths,
+      includeEmergencyInPlan: includeInPlan,
+      emergencyUseCustomTarget: useCustomTarget,
+    );
+    await _repository.saveSettings(_settings);
+    await _repository.saveGoal(updated);
+    _goals = await _repository.loadGoals();
+    _statusMessage = useCustomTarget
+        ? 'Цель подушки обновлена.'
+        : 'Подушка настроена на $targetMonths мес. трат.';
+    notifyListeners();
+  }
+
+  /// Removes Заначка (emergency fund) and resets custom flag.
+  Future<void> removeEmergencyFund() async {
+    final em = emergencyGoal;
+    if (em == null) return;
+    await _repository.deleteGoal(em.id);
+    _settings = _settings.copyWith(emergencyUseCustomTarget: false);
+    await _repository.saveSettings(_settings);
+    _goals = await _repository.loadGoals();
+    _statusMessage = 'Заначка убрана.';
     notifyListeners();
   }
 
@@ -612,6 +707,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _syncEmergencyTargetIfNeeded() async {
+    if (_settings.emergencyUseCustomTarget) return;
     final emergency = emergencyGoal;
     if (emergency == null) return;
     double recurringInEmergencyCurrency = 0.0;

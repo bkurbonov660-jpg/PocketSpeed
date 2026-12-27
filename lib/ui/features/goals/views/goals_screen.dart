@@ -8,25 +8,19 @@ import '../../../core/formatters.dart';
 import '../../../core/widgets/currency_picker_button.dart';
 import '../../../core/widgets/help_sheet.dart';
 import '../../expenses/views/transaction_sheets.dart';
+import 'emergency_editor_sheet.dart';
 import 'goal_editor_sheet.dart';
+import 'what_if_sheet.dart';
 
 /// Compact Goals & Заначка screen with plain-language guidance matching Home.
-class GoalsScreen extends StatefulWidget {
+class GoalsScreen extends StatelessWidget {
   const GoalsScreen({super.key, required this.controller});
 
   final AppController controller;
 
   @override
-  State<GoalsScreen> createState() => _GoalsScreenState();
-}
-
-class _GoalsScreenState extends State<GoalsScreen> {
-  bool _editEmergency = false;
-
-  @override
   Widget build(BuildContext context) {
     final c = context.pocket;
-    final controller = widget.controller;
     final cur = controller.activeCurrency;
     final plan = controller.plan;
     final settings = controller.settings;
@@ -77,11 +71,17 @@ class _GoalsScreenState extends State<GoalsScreen> {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 12),
-                    const _SimpleStepLine('1', 'Назови вещь (например, телефон или авто)'),
+                    const _SimpleStepLine(
+                      '1',
+                      'Назови вещь (например, телефон или авто)',
+                    ),
                     const SizedBox(height: 8),
                     const _SimpleStepLine('2', 'Укажи цену и за сколько месяцев'),
                     const SizedBox(height: 8),
-                    const _SimpleStepLine('3', 'Получи сумму в день и отслеживай прогресс'),
+                    const _SimpleStepLine(
+                      '3',
+                      'Получи сумму в день и отслеживай прогресс',
+                    ),
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: () => showGoalEditorSheet(
@@ -102,9 +102,18 @@ class _GoalsScreenState extends State<GoalsScreen> {
 
           const SizedBox(height: 16),
 
-          // Optional Заначка section
+          // Golden Emergency Fund («Заначка / Подушка») section
           Row(
             children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: c.goldBar,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   'ЗАНАЧКА НА ЧЁРНЫЙ ДЕНЬ',
@@ -126,19 +135,44 @@ class _GoalsScreenState extends State<GoalsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Запас на непредвиденные расходы',
-                      style: Theme.of(context).textTheme.titleMedium,
+                    Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: c.goldContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.shield_outlined,
+                            color: c.gold,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Подушка безопасности',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Text(
-                      'Обычно копят на 3–6 месяцев жизни, чтобы не тратить деньги из основной цели.',
+                      'Отдельная копилка с любой нужной суммой или авторасчётом на 3–6 месяцев жизни.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
-                    OutlinedButton.icon(
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: c.goldContainer,
+                        foregroundColor: c.gold,
+                        minimumSize: const Size(0, 44),
+                      ),
                       onPressed: () => controller.enableEmergencyFund(),
-                      icon: const Icon(Icons.shield_outlined, size: 18),
+                      icon: const Icon(Icons.shield_rounded, size: 18),
                       label: const Text('Включить заначку'),
                     ),
                   ],
@@ -157,34 +191,101 @@ class _GoalsScreenState extends State<GoalsScreen> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.shield_outlined, color: c.teal, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Заначка',
-                            style: Theme.of(context).textTheme.titleLarge,
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: c.goldContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.shield_rounded,
+                            color: c.gold,
+                            size: 18,
                           ),
                         ),
-                        Text(
-                          AppFormatters.percent(plan.emergencyProgress),
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: c.teal,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Заначка',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              Text(
+                                settings.emergencyUseCustomTarget
+                                    ? 'Своя сумма подушки'
+                                    : '${settings.emergencyMonthsTarget} мес. трат',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.goldContainer,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            AppFormatters.percent(plan.emergencyProgress),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: c.gold,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      AppFormatters.money(plan.emergencySaved, cur),
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    Text(
-                      plan.emergencyRecommendedTotal > 0
-                          ? 'Цель: ${AppFormatters.money(plan.emergencyRecommendedTotal, cur)} (${settings.emergencyMonthsTarget} мес. трат)'
-                          : 'Добавь траты на жизнь, чтобы посчитать цель',
-                      style: Theme.of(context).textTheme.bodySmall,
+                    const SizedBox(height: 10),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => showEmergencyEditorSheet(
+                        context,
+                        controller: controller,
+                        emergencyGoal: emergencyGoal,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                AppFormatters.money(plan.emergencySaved, cur),
+                                style: Theme.of(context).textTheme.headlineMedium,
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    plan.emergencyRecommendedTotal > 0
+                                        ? 'Цель: ${AppFormatters.money(plan.emergencyRecommendedTotal, cur)}'
+                                        : 'Нажми, чтобы задать сумму подушки',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.edit_outlined,
+                                  size: 14,
+                                  color: c.gold,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 10),
                     ClipRRect(
@@ -193,18 +294,25 @@ class _GoalsScreenState extends State<GoalsScreen> {
                         value: plan.emergencyProgress,
                         minHeight: 8,
                         backgroundColor: c.cardTint,
-                        color: c.teal,
+                        color: c.goldBar,
                       ),
                     ),
+                    if (plan.emergencyMonthlySuggested > 0 &&
+                        settings.includeEmergencyInPlan) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'В плане: ${AppFormatters.money(plan.emergencyMonthlySuggested, cur)}/мес (${settings.emergencyPlanMonths} мес)',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
                           child: FilledButton(
                             style: FilledButton.styleFrom(
-                              backgroundColor: c.teal,
-                              foregroundColor:
-                                  Theme.of(context).colorScheme.onSecondary,
+                              backgroundColor: c.goldBar,
+                              foregroundColor: c.onGold,
                               minimumSize: const Size(0, 44),
                             ),
                             onPressed: () => showDepositSheet(
@@ -216,51 +324,21 @@ class _GoalsScreenState extends State<GoalsScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        OutlinedButton(
+                        OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
                           ),
-                          onPressed: () =>
-                              setState(() => _editEmergency = !_editEmergency),
-                          child: Text(_editEmergency ? 'Готово' : 'Изменить'),
+                          onPressed: () => showEmergencyEditorSheet(
+                            context,
+                            controller: controller,
+                            emergencyGoal: emergencyGoal,
+                          ),
+                          icon: const Icon(Icons.tune_rounded, size: 17),
+                          label: const Text('Сумма'),
                         ),
                       ],
                     ),
-                    if (_editEmergency) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        'На сколько месяцев жизни',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final m in [3, 4, 5, 6])
-                            ChoiceChip(
-                              label: Text('$m мес'),
-                              selected: settings.emergencyMonthsTarget == m,
-                              onSelected: (_) =>
-                                  controller.setEmergencySettings(
-                                targetMonths: m,
-                              ),
-                            ),
-                        ],
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: settings.includeEmergencyInPlan,
-                        onChanged: (v) =>
-                            controller.setEmergencySettings(includeInPlan: v),
-                        title: const Text(
-                          'Считать вместе с доходом',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -334,6 +412,20 @@ class _GoalTileCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: goal.isPrimary ? c.primaryContainer : c.cardTint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    goal.iconKey.icon,
+                    size: 18,
+                    color: goal.isPrimary ? c.primary : c.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,8 +443,28 @@ class _GoalTileCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    AppFormatters.percent(goal.progress),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: c.primary,
+                    ),
+                  ),
+                ),
                 PopupMenuButton<String>(
                   tooltip: 'Действия',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   icon: Icon(Icons.more_horiz_rounded, color: c.textSecondary),
                   onSelected: (v) {
                     if (v == 'edit') {
@@ -360,6 +472,12 @@ class _GoalTileCard extends StatelessWidget {
                         context,
                         controller: controller,
                         existing: goal,
+                      );
+                    } else if (v == 'whatif') {
+                      showWhatIfGoalSheet(
+                        context,
+                        controller: controller,
+                        goal: goal,
                       );
                     } else if (v == 'primary') {
                       controller.setPrimaryGoal(goal.id);
@@ -369,6 +487,10 @@ class _GoalTileCard extends StatelessWidget {
                   },
                   itemBuilder: (_) => [
                     const PopupMenuItem(value: 'edit', child: Text('Изменить')),
+                    const PopupMenuItem(
+                      value: 'whatif',
+                      child: Text('Что если ускорить?'),
+                    ),
                     if (!goal.isPrimary)
                       const PopupMenuItem(
                         value: 'primary',
@@ -382,7 +504,7 @@ class _GoalTileCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Flexible(
@@ -423,7 +545,22 @@ class _GoalTileCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
-                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Что если ускорить?',
+                  visualDensity: VisualDensity.compact,
+                  style: IconButton.styleFrom(
+                    backgroundColor: c.goldContainer,
+                    foregroundColor: c.gold,
+                    minimumSize: const Size(34, 34),
+                  ),
+                  onPressed: () => showWhatIfGoalSheet(
+                    context,
+                    controller: controller,
+                    goal: goal,
+                  ),
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+                ),
+                const SizedBox(width: 6),
                 FilledButton.tonal(
                   style: FilledButton.styleFrom(
                     backgroundColor: c.primaryContainer,

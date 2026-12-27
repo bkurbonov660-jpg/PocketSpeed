@@ -127,7 +127,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                       backgroundColor: c.cardTint,
                       color: monthlyNeed > 0 && allocated >= monthlyNeed
                           ? c.success
-                          : c.primary,
+                          : (allocated > 0 ? c.goldBar : c.teal),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -189,12 +189,22 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                         size: 16,
                       ),
                       const Spacer(),
-                      Text(
-                        '${(plan.taxRate * 100).round()}%',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: c.primary,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.tealContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${(plan.taxRate * 100).round()}%',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: c.teal,
+                          ),
                         ),
                       ),
                     ],

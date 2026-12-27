@@ -163,9 +163,7 @@ class _SimpleGoalSheetState extends State<_SimpleGoalSheet> {
         18,
         2,
         18,
-        MediaQuery.viewInsetsOf(context).bottom +
-            MediaQuery.viewPaddingOf(context).bottom +
-            20,
+        sheetBottomPadding(context),
       ),
       child: SingleChildScrollView(
         child: Column(

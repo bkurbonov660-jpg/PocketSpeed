@@ -1,8 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
-/// Signature Finora v3.0 palette:
-/// - Light: Warm Editorial Cream paper + Deep Carbon ink + Emerald Mint & Cobalt.
-/// - Dark: Deep Carbon Obsidian + Warm Chalk + Electric Mint & Ice Blue.
+/// Shared safe bottom padding for modal sheets so action buttons (like «Понятно»)
+/// never clip behind Android gesture bars, 3-button navbars, or the keyboard.
+double sheetBottomPadding(BuildContext context, {double min = 20}) {
+  final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
+  final navBottom = math.max(
+    MediaQuery.viewPaddingOf(context).bottom,
+    MediaQuery.paddingOf(context).bottom,
+  );
+  return viewInsetsBottom + math.max(min, navBottom + 16);
+}
+
+/// Signature Finora v4.1 palette:
+/// - Light: Warm Editorial Cream paper + Deep Carbon ink + Emerald Mint, Honey Gold & Cobalt.
+/// - Dark: Deep Carbon Obsidian + Warm Chalk + Electric Mint, Solar Gold & Ice Blue.
 /// Zero generic Material blue-gray box-soup; crisp borderless tonal surfaces.
 @immutable
 class PocketColors extends ThemeExtension<PocketColors> {
@@ -16,6 +29,10 @@ class PocketColors extends ThemeExtension<PocketColors> {
     required this.primaryContainer,
     required this.teal,
     required this.tealContainer,
+    required this.gold,
+    required this.goldBar,
+    required this.onGold,
+    required this.goldContainer,
     required this.success,
     required this.successContainer,
     required this.warmAccent,
@@ -38,6 +55,10 @@ class PocketColors extends ThemeExtension<PocketColors> {
   final Color primaryContainer;
   final Color teal;
   final Color tealContainer;
+  final Color gold;
+  final Color goldBar;
+  final Color onGold;
+  final Color goldContainer;
   final Color success;
   final Color successContainer;
   final Color warmAccent;
@@ -60,6 +81,10 @@ class PocketColors extends ThemeExtension<PocketColors> {
     primaryContainer: Color(0xFFDDF0E8),
     teal: Color(0xFF1D4ED8), // bold electric cobalt (~6.3:1 on white)
     tealContainer: Color(0xFFE3ECFD),
+    gold: Color(0xFF7D5600), // rich honey gold text (~6.0:1 on white, ~5.4:1 on container)
+    goldBar: Color(0xFFF2BE2C), // warm solar yellow fill for cushion, daily bar & gold buttons
+    onGold: Color(0xFF1F1600), // deep carbon ink on solar gold (~10.8:1 WCAG AAA!)
+    goldContainer: Color(0xFFFBF0CC),
     success: Color(0xFF0A6B4A),
     successContainer: Color(0xFFDDF0E8),
     warmAccent: Color(0xFFC2531A),
@@ -83,9 +108,13 @@ class PocketColors extends ThemeExtension<PocketColors> {
     primaryContainer: Color(0xFF0E2C22),
     teal: Color(0xFF72B8FF), // crisp sky-cobalt (~9.1:1 on card)
     tealContainer: Color(0xFF12263B),
+    gold: Color(0xFFF5C84C), // warm solar yellow (~11.2:1 on card!)
+    goldBar: Color(0xFFF5C84C),
+    onGold: Color(0xFF241900), // crisp dark ink on yellow (~10.8:1)
+    goldContainer: Color(0xFF2C230D),
     success: Color(0xFF39E5A5),
     successContainer: Color(0xFF0E2C22),
-    warmAccent: Color(0xFFFFB25C),
+    warmAccent: Color(0xFFFFA95C),
     onWarmAccent: Color(0xFF261503),
     warmContainer: Color(0xFF312212),
     danger: Color(0xFFFF827A),
@@ -107,6 +136,10 @@ class PocketColors extends ThemeExtension<PocketColors> {
     Color? primaryContainer,
     Color? teal,
     Color? tealContainer,
+    Color? gold,
+    Color? goldBar,
+    Color? onGold,
+    Color? goldContainer,
     Color? success,
     Color? successContainer,
     Color? warmAccent,
@@ -129,6 +162,10 @@ class PocketColors extends ThemeExtension<PocketColors> {
       primaryContainer: primaryContainer ?? this.primaryContainer,
       teal: teal ?? this.teal,
       tealContainer: tealContainer ?? this.tealContainer,
+      gold: gold ?? this.gold,
+      goldBar: goldBar ?? this.goldBar,
+      onGold: onGold ?? this.onGold,
+      goldContainer: goldContainer ?? this.goldContainer,
       success: success ?? this.success,
       successContainer: successContainer ?? this.successContainer,
       warmAccent: warmAccent ?? this.warmAccent,
@@ -157,6 +194,10 @@ class PocketColors extends ThemeExtension<PocketColors> {
           Color.lerp(primaryContainer, other.primaryContainer, t)!,
       teal: Color.lerp(teal, other.teal, t)!,
       tealContainer: Color.lerp(tealContainer, other.tealContainer, t)!,
+      gold: Color.lerp(gold, other.gold, t)!,
+      goldBar: Color.lerp(goldBar, other.goldBar, t)!,
+      onGold: Color.lerp(onGold, other.onGold, t)!,
+      goldContainer: Color.lerp(goldContainer, other.goldContainer, t)!,
       success: Color.lerp(success, other.success, t)!,
       successContainer:
           Color.lerp(successContainer, other.successContainer, t)!,

@@ -207,4 +207,88 @@ void main() {
     final ex = tester.takeException();
     expect(ex, isNull, reason: ex?.toString());
   });
+
+  testWidgets(
+      'v4.1 help sheet clears bottom gesture bar, custom cushion saves, and What-If works',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2220);
+    tester.view.devicePixelRatio = 3.0;
+    tester.view.viewPadding = const FakeViewPadding(top: 108, bottom: 108);
+    tester.view.padding = const FakeViewPadding(top: 108, bottom: 108);
+    addTearDown(tester.view.reset);
+
+    final controller =
+        AppController(repository: _InMemoryRepository(empty: false));
+    await controller.initialize();
+    await tester.pumpWidget(PocketSpeedApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    // 1. Home shows golden «Сегодня» bar & «Что если?» button
+    expect(find.textContaining('Сегодня:'), findsOneWidget);
+    expect(find.text('Что если?'), findsOneWidget);
+
+    // 2. Tap «+ Норма» -> opens deposit sheet with prefilled amount
+    await tester.tap(find.text('+ Норма'));
+    await tester.pumpAndSettle();
+    expect(find.text('Отложить'), findsOneWidget);
+    final field = tester.widget<TextField>(find.byType(TextField).first);
+    expect(field.controller?.text, isNotEmpty);
+    Navigator.of(tester.element(find.text('Отложить'))).pop();
+    await tester.pumpAndSettle();
+
+    // 3. Tap «Что если?» -> opens interactive Goal Accelerator
+    await tester.tap(find.text('Что если?'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Готово '), findsOneWidget);
+    expect(find.textContaining('раньше'), findsOneWidget);
+    Navigator.of(tester.element(find.textContaining('Готово '))).pop();
+    await tester.pumpAndSettle();
+
+    // 4. Open Help topic sheet -> «Понятно» button sits cleanly above 36dp gesture bar (y <= 704)
+    await tester.tap(find.byTooltip('Подсказки и FAQ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Доход и налог ?'));
+    await tester.pumpAndSettle();
+    final okBtn = find.widgetWithText(FilledButton, 'Понятно');
+    expect(okBtn, findsOneWidget);
+    final btnRect = tester.getRect(okBtn);
+    expect(btnRect.bottom, lessThanOrEqualTo(740 - 36 + 0.5));
+    await tester.tap(okBtn);
+    await tester.pumpAndSettle();
+
+    // 5. Goals tab -> enable Заначка -> set custom amount 350000 -> NOT overwritten!
+    await tester.tap(find.text('Цели'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Включить заначку'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Включить заначку'));
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.text('Цели').first))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Сумма'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Сумма'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Своя сумма'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '350000');
+    await tester.tap(find.widgetWithText(FilledButton, 'Сохранить'));
+    await tester.pumpAndSettle();
+
+    expect(controller.settings.emergencyUseCustomTarget, isTrue);
+    expect(controller.plan.emergencyRecommendedTotal, closeTo(350000, 0.1));
+    expect(find.text('Своя сумма подушки'), findsOneWidget);
+
+    final ex = tester.takeException();
+    expect(ex, isNull, reason: ex?.toString());
+  });
 }
